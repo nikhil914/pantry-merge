@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MergeBalance" format=3]
+
+[ext_resource type="Script" path="res://rules/merge_chain.gd" id="1_jhw8h"]
+[ext_resource type="Script" path="res://rules/merge_balance.gd" id="2_e7bv1"]
+
+[sub_resource type="Resource" id="Resource_75r0e"]
+script = ExtResource("1_jhw8h")
+title = "Grain"
+colour = Color(0.9098039, 0.75686276, 0.4392157, 1)
+shape = 1
+tiers = PackedStringArray("Wheat", "Flour", "Dough", "Bun", "Loaf", "Layer cake")
+
+[sub_resource type="Resource" id="Resource_njojm"]
+script = ExtResource("1_jhw8h")
+title = "Berry"
+colour = Color(0.8862745, 0.33333334, 0.47843137, 1)
+tiers = PackedStringArray("Berry", "Berry bowl", "Jam jar", "Berry tart", "Berry pie", "Berry gateau")
+
+[sub_resource type="Resource" id="Resource_j68rn"]
+script = ExtResource("1_jhw8h")
+title = "Dairy"
+colour = Color(0.8117647, 0.8901961, 0.9490196, 1)
+shape = 4
+tiers = PackedStringArray("Milk drop", "Milk bottle", "Cream", "Butter", "Cheese wheel")
+unlock_level = 2
+
+[sub_resource type="Resource" id="Resource_icusp"]
+script = ExtResource("1_jhw8h")
+title = "Leaf"
+colour = Color(0.42352942, 0.7529412, 0.4392157, 1)
+shape = 2
+tiers = PackedStringArray("Sprout", "Herb", "Salad", "Herb soup", "Garden platter")
+unlock_level = 4
+
+[sub_resource type="Resource" id="Resource_2bvcb"]
+script = ExtResource("1_jhw8h")
+title = "Bean"
+colour = Color(0.627451, 0.4392157, 0.2901961, 1)
+shape = 3
+tiers = PackedStringArray("Bean", "Roasted bean", "Ground coffee", "Coffee cup", "Coffee pot")
+unlock_level = 6
+
+[resource]
+script = ExtResource("2_e7bv1")
+chains = Array[ExtResource("1_jhw8h")]([SubResource("Resource_75r0e"), SubResource("Resource_njojm"), SubResource("Resource_j68rn"), SubResource("Resource_icusp"), SubResource("Resource_2bvcb")])
