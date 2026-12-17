@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders every item, normal and as a silhouette, to a PNG for review.
-## Run: xvfb-run godot --path apps/pantry_merge --rendering-driver opengl3 -s res://tools/item_sheet.gd -- out.png
+## Run: xvfb-run godot --path . --rendering-driver opengl3 -s res://tools/item_sheet.gd -- out.png
 
 const CELL: float = 150.0
 

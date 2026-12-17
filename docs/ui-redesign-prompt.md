@@ -10,8 +10,8 @@ Repo state when written: Pantry Merge 1.0.0 (version code 1), commit cb9a087.
 - Do not change game rules, balance or save data shape. `rules/`, `data/balance.tres` and `tools/make_data.gd` stay as they are. `tests/unit/test_merge_board.gd` and `tests/unit/test_merge_game.gd` stay green and unchanged. Add tests; never weaken existing ones.
 - Energy, coins, refill price and the fresh-order bonus are rules of this game, so they stay. The redesign only changes how they are shown and explained. No ads, no purchases, no new timers, no new currencies.
 - The game state save key `pantry` keeps its format. New UI state (settings, tips seen, discovered items) goes in new keys, so a 1.0.0 save loads unchanged.
-- Work only inside `apps/pantry_merge/`. Do not edit `apps/_kit/`, `apps/tools/`, `addons/` or the shared release workflow. Change the app's own `kit/` copy instead.
-- `apps/tools/test.sh pantry_merge` passes before every commit, with no ERROR or WARNING in the boot output.
+- Change only the game's own code and its `kit/` copy. Do not edit `addons/` or the release workflow.
+- `tools/test.sh` passes before every commit, with no ERROR or WARNING in the boot output.
 - Art is drawn in code (`_draw()` shapes), never emoji glyphs and never imported images. No plugins.
 - Every new player-facing string goes in `ui/strings.gd`.
 - Never use names, art or audio of existing games.
@@ -193,7 +193,7 @@ Short and warm. Strings in `ui/strings.gd`. Examples: "Tap the crate for an ingr
 ## 16. File plan
 
 ```
-apps/pantry_merge/
+pantry-merge/
   ui/tokens.gd        palettes, sizes, motion, contrast helper
   ui/strings.gd       player-facing text
   ui/ui_icons.gd      drawn icons (back, help, settings, coin, bolt, book, check, pointer, hand)
