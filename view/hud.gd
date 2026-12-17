@@ -1,0 +1,115 @@
+class_name PantryHud
+extends HBoxContainer
+## Level with XP bar, coins, and energy with its countdown. Tapping energy opens the refill sheet.
+
+signal energy_pressed
+
+const CHIP_H: int = 120
+
+var game: MergeGame
+var _level: Label
+var _level_chip: PanelContainer
+var _xp: ProgressBar
+var _coins: Label
+var _coin_chip: PanelContainer
+var _energy: Button
+var _energy_count: Label
+var _energy_next: Label
+
+
+func _ready() -> void:
+	add_theme_constant_override("separation", Tokens.space(1))
+	var lvl: PanelContainer = _chip()
+	_level_chip = lvl
+	lvl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lvl.size_flags_stretch_ratio = 1.3
+	var lv: VBoxContainer = Ui.vbox(6)
+	_level = Ui.label("", Ui.fs("label"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT)
+	lv.add_child(_level)
+	_xp = ProgressBar.new()
+	_xp.show_percentage = false
+	_xp.custom_minimum_size = Vector2(0, 18)
+	_xp.add_theme_stylebox_override("background", Ui.box(Ui.col("surface_alt"), 9))
+	var fill: StyleBoxFlat = Ui.box(Ui.col("primary"), 9)
+	fill.content_margin_left = 0
+	fill.content_margin_right = 0
+	_xp.add_theme_stylebox_override("fill", fill)
+	_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lv.add_child(_xp)
+	lvl.add_child(lv)
+	add_child(lvl)
+
+	_coin_chip = _chip()
+	_coin_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var ch: HBoxContainer = Ui.hbox(12)
+	ch.alignment = BoxContainer.ALIGNMENT_CENTER
+	ch.add_child(UiIcons.Glyph.new("coin", Ui.col("gold"), 60))
+	_coins = Ui.label("", Ui.fs("title"), Ui.col("ink"))
+	_coins.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ch.add_child(_coins)
+	_coin_chip.add_child(ch)
+	add_child(_coin_chip)
+
+	_energy = Button.new()
+	_energy.theme_type_variation = "SecondaryButton"
+	_energy.custom_minimum_size = Vector2(0, CHIP_H)
+	_energy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_energy.size_flags_stretch_ratio = 1.2
+	_energy.pressed.connect(func() -> void:
+		Sfx.play("tap")
+		energy_pressed.emit())
+	var eh: HBoxContainer = Ui.hbox(10)
+	eh.alignment = BoxContainer.ALIGNMENT_CENTER
+	eh.set_anchors_preset(Control.PRESET_FULL_RECT)
+	eh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eh.add_child(UiIcons.Glyph.new("bolt", Ui.col("gold"), 56))
+	var ev: VBoxContainer = Ui.vbox(0)
+	ev.alignment = BoxContainer.ALIGNMENT_CENTER
+	ev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energy_count = Ui.label("", Ui.fs("title"), Ui.col("ink"))
+	_energy_next = Ui.label("", Ui.fs("caption"), Ui.col("muted"))
+	for l: Label in [_energy_count, _energy_next]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		ev.add_child(l)
+	eh.add_child(ev)
+	_energy.add_child(eh)
+	add_child(_energy)
+	refresh()
+
+
+func _chip() -> PanelContainer:
+	var p: PanelContainer = Ui.panel(Ui.col("surface"), Tokens.RADIUS_CARD)
+	p.custom_minimum_size = Vector2(0, CHIP_H)
+	return p
+
+
+func refresh() -> void:
+	var now: float = Time.get_unix_time_from_system()
+	_level.text = Strings.LEVEL % game.level
+	_xp.max_value = game.xp_needed()
+	_xp.value = game.xp
+	_level_chip.accessibility_name = "%s, %s" % [_level.text, Strings.XP % [game.xp, game.xp_needed()]]
+	_coins.text = Strings.COINS % game.coins
+	_coin_chip.accessibility_name = Strings.COINS_NAME % game.coins
+	_energy_count.text = Strings.ENERGY % [game.energy, game.bal.energy_max]
+	var wait: float = game.seconds_to_next_energy(now)
+	var full: bool = game.energy >= game.bal.energy_max
+	_energy_next.text = "" if full else Strings.ENERGY_NEXT % [int(wait) / 60, int(wait) % 60]
+	_energy_next.visible = not full
+	_energy_count.add_theme_color_override("font_color", Ui.col("danger") if game.energy == 0 else Ui.col("ink"))
+	_energy.accessibility_name = Strings.ENERGY_NAME % [game.energy, game.bal.energy_max] + ("" if full else ", " + _energy_next.text)
+
+
+## Small bounce on the coin chip after earning coins.
+func bump_coins() -> void:
+	if Tokens.reduce_motion:
+		return
+	_coin_chip.pivot_offset = _coin_chip.size * 0.5
+	var tw: Tween = create_tween()
+	tw.tween_property(_coin_chip, "scale", Vector2(1.08, 1.08), Tokens.dur("fast"))
+	tw.tween_property(_coin_chip, "scale", Vector2.ONE, Tokens.dur("base"))
+
+
+func coins_center() -> Vector2:
+	return _coin_chip.get_global_rect().get_center()

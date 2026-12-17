@@ -1,20 +1,22 @@
 class_name PantryView
 extends VBoxContainer
-## HUD, order cards and the board. Saves after every change.
+## HUD, order tickets, the board and the item line. Saves after every change.
 
 signal finished(won: bool, stars: int, text: String)
 
 const SAVE_KEY: String = "pantry"
-const ICON: float = 110.0
 
 var game: MergeGame
-var _board: BoardCanvas
-var _level: Label
-var _coins: Label
-var _energy: Label
-var _refill: Button
+var tips: Tips = Tips.new()
+var book: Discovery = Discovery.new()
+var _hud: PantryHud
 var _orders: HBoxContainer
-var _info: Label
+var _cards: Array[OrderCard] = []
+var _board: BoardCanvas
+var _line: Label
+var _line_sub: Label
+var _line_box: PanelContainer
+var _tip: String = ""
 var _tick: float = 0.0
 
 
@@ -24,125 +26,318 @@ func setup(balance: MergeBalance) -> void:
 	if not (saved is Dictionary and game.from_dict(saved)):
 		game = MergeGame.new(balance)
 		game.start(Time.get_unix_time_from_system())
+	tips.from_array(Save.get_value("tips", []))
+	book.from_array(Save.get_value("discovered", []))
+	if book.seed_from_board(game.board) > 0:
+		Save.set_value("discovered", book.to_array())
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", Ui.GAP)
-	var hud: HBoxContainer = Ui.hbox()
-	_level = Ui.label("", Ui.FONT_SMALL, Ui.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_coins = Ui.label("", Ui.FONT_SMALL, Ui.GOLD)
-	_coins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_energy = Ui.label("", Ui.FONT_SMALL, Ui.TEXT)
-	_energy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hud.add_child(_level)
-	hud.add_child(_coins)
-	hud.add_child(_energy)
-	add_child(hud)
-	_orders = Ui.hbox()
+	add_theme_constant_override("separation", Tokens.space(1))
+	game.tick_energy(Time.get_unix_time_from_system())
+	_hud = PantryHud.new()
+	_hud.game = game
+	_hud.energy_pressed.connect(show_energy)
+	add_child(_hud)
+	_orders = Ui.hbox(Tokens.space(1))
 	add_child(_orders)
 	_board = BoardCanvas.new()
 	_board.game = game
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_board.changed.connect(_on_changed)
+	_board.acted.connect(_on_acted)
 	add_child(_board)
-	var foot: HBoxContainer = Ui.hbox()
-	_info = Ui.label("Tap the crate. Drag two matching items together.", Ui.FONT_SMALL, Ui.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
-	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(_info)
-	_refill = Ui.button("", _on_refill, 300)
-	foot.add_child(_refill)
-	add_child(foot)
-	_refresh()
+	_line_box = Ui.panel(Ui.col("surface"), Tokens.RADIUS_CARD)
+	_line_box.custom_minimum_size = Vector2(0, 150)
+	var lv: VBoxContainer = Ui.vbox(2)
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	_line = Ui.label("", Ui.fs("body"), Ui.col("ink"))
+	_line.accessibility_live = DisplayServer.LIVE_POLITE
+	_line_sub = Ui.label("", Ui.fs("label"), Ui.col("muted"))
+	lv.add_child(_line)
+	lv.add_child(_line_sub)
+	_line_box.add_child(lv)
+	add_child(_line_box)
+	_rebuild_orders()
+	_update_tip()
+	_board.grab_focus.call_deferred()
 
 
 func _process(delta: float) -> void:
 	_tick += delta
-	if _tick >= 1.0:
-		_tick = 0.0
-		var before: int = game.energy
-		game.tick_energy(Time.get_unix_time_from_system())
-		if game.energy != before:
-			_save()
-			_board.queue_redraw()
-		_refresh_hud()
+	if _tick < 1.0:
+		return
+	_tick = 0.0
+	var before: int = game.energy
+	game.tick_energy(Time.get_unix_time_from_system())
+	if game.energy != before:
+		_save()
+		_board.queue_redraw()
+	_hud.refresh()
+	for card: OrderCard in _cards:
+		if card.tick():
+			card.build()
 
 
-func _on_changed(cell: Vector2i) -> void:
+func _unhandled_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or key.echo or _shell_has_sheet():
+		return
+	match key.keycode:
+		KEY_1, KEY_2, KEY_3:
+			serve(int(key.keycode - KEY_1))
+			get_viewport().set_input_as_handled()
+		KEY_H:
+			show_help()
+			get_viewport().set_input_as_handled()
+
+
+func _on_acted(kind: String, cell: Vector2i) -> void:
 	var b: MergeBoard = game.board
-	if b.is_item(cell):
-		var ch: MergeChain = game.bal.chains[b.chain_at(cell)]
-		var t: int = b.tier_at(cell)
-		var next: String = ch.tiers[t + 1] if t + 1 < ch.tiers.size() else "top of the chain"
-		_info.text = "%s (%s %d/%d). Next: %s" % [ch.tiers[t], ch.title, t + 1, ch.tiers.size(), next]
-	elif b.chain_at(cell) == MergeBoard.CRATE:
-		_info.text = "Crate: 1 energy per item."
+	match kind:
+		"spawn":
+			_say(Strings.SPAWNED % Describe.item_name(game.bal, b.chain_at(cell), b.tier_at(cell)), Describe.next_line(game.bal, b.chain_at(cell), b.tier_at(cell)))
+			book.add(b.chain_at(cell), b.tier_at(cell))
+			_mark_tip(Tips.CRATE)
+		"merge":
+			var ch: int = b.chain_at(cell)
+			var t: int = b.tier_at(cell)
+			var made: String = Describe.item_name(game.bal, ch, t)
+			_say(Strings.MERGED % made, Describe.item_line(game.bal, ch, t).split(" · ")[1] + " · " + Describe.next_line(game.bal, ch, t))
+			book.add(ch, t)
+			_mark_tip(Tips.MERGE)
+		"move", "swap":
+			_say(Strings.MOVED % Describe.item_name(game.bal, b.chain_at(cell), b.tier_at(cell)), "")
+		"pick":
+			var n: String = Describe.item_name(game.bal, b.chain_at(cell), b.tier_at(cell))
+			_say(Strings.HOLDING % n, Describe.next_line(game.bal, b.chain_at(cell), b.tier_at(cell)))
+			return
+		"drop":
+			_say_cell(cell)
+			return
+		"cursor":
+			_say_cell(cell)
+			return
+		"crate_empty":
+			show_energy()
+			return
+		"board_full":
+			_say(Strings.BOARD_FULL, "")
+			return
+	Save.set_value("discovered", book.to_array())
 	_save()
 	_refresh()
 
 
-func _on_refill() -> void:
-	if game.buy_refill(Time.get_unix_time_from_system()):
-		Sfx.play("coin")
-		_save()
-	_refresh()
+func _say_cell(cell: Vector2i) -> void:
+	var b: MergeBoard = game.board
+	if b.is_item(cell):
+		_say(Describe.item_line(game.bal, b.chain_at(cell), b.tier_at(cell)), Describe.next_line(game.bal, b.chain_at(cell), b.tier_at(cell)))
+	elif b.chain_at(cell) == MergeBoard.CRATE:
+		_say(Strings.CRATE_LINE, Strings.ENERGY_NAME % [game.energy, game.bal.energy_max])
+	else:
+		_say(Strings.CELL_EMPTY, "")
 
 
-func _serve(i: int) -> void:
+func _say(text: String, sub: String) -> void:
+	_line.text = text
+	_line.add_theme_color_override("font_color", Ui.col("ink"))
+	_line_sub.text = sub
+	_line_sub.visible = sub != ""
+
+
+## Serves order i when the board holds its items; otherwise says what is missing.
+func serve(i: int) -> void:
+	if i < 0 or i >= game.orders.size():
+		return
+	var o: MergeGame.Order = game.orders[i]
+	var cells: Array[Vector2i] = game.cells_for(o)
+	if cells.is_empty():
+		Sfx.play("bonk")
+		_say(Describe.order_need(game, o), "")
+		return
+	var level_before: int = game.level
+	var chains_before: Array[int] = game.unlocked_chains()
+	var fresh: bool = game.is_fresh(o, Time.get_unix_time_from_system())
+	_board.play_serve(cells)
 	var paid: int = game.serve(i, Time.get_unix_time_from_system())
-	if paid > 0:
-		Sfx.play("coin")
-		Sfx.buzz()
-		_info.text = "Served for %d coins." % paid
-		_save()
+	if paid <= 0:
+		return
+	Sfx.play("serve")
+	Sfx.feel("serve")
+	_say((Strings.SERVED_FRESH if fresh else Strings.SERVED) % paid, "")
+	_mark_tip(Tips.SERVE)
+	_float_coins(i, paid)
+	_hud.bump_coins()
+	_save()
 	_refresh()
+	if game.level > level_before:
+		_level_up(chains_before)
+
+
+func _float_coins(i: int, paid: int) -> void:
+	if Tokens.reduce_motion or i >= _cards.size():
+		return
+	var l: Label = Ui.label("+%d" % paid, Ui.fs("title"), Ui.col("ink"))
+	l.top_level = true
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	var start: Vector2 = _cards[i].get_global_rect().get_center() - Vector2(60, 40)
+	l.global_position = start
+	l.size = Vector2(120, 80)
+	var tw: Tween = create_tween().set_parallel()
+	tw.tween_property(l, "global_position", _hud.coins_center() - Vector2(60, 40), Tokens.dur("slow") * 1.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(l, "modulate:a", 0.0, Tokens.dur("slow") * 1.5).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func _level_up(chains_before: Array[int]) -> void:
+	Sfx.play("level")
+	Sfx.feel("level")
+	var box: VBoxContainer = Ui.vbox(Ui.GAP)
+	box.add_child(Ui.label(Strings.LEVEL_UP_BODY, Ui.fs("body"), Ui.col("ink")))
+	for ci: int in game.unlocked_chains():
+		if chains_before.has(ci):
+			continue
+		var ch: MergeChain = game.bal.chains[ci]
+		box.add_child(Ui.label(Strings.NEW_FAMILY % ch.title, Ui.fs("label"), Ui.col("muted")))
+		var row: HBoxContainer = Ui.hbox(8)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		for t: int in mini(ch.tiers.size(), 4):
+			var icon: ItemIcon = ItemIcon.new()
+			icon.chain = ch
+			icon.tier = t
+			icon.custom_minimum_size = Vector2(150, 150)
+			row.add_child(icon)
+		box.add_child(row)
+	var ok: Button = Ui.button(Strings.KEEP, _close_sheet)
+	box.add_child(ok)
+	_show_sheet(box, Strings.LEVEL_UP % game.level)
+	ok.grab_focus.call_deferred()
+
+
+func show_energy() -> void:
+	var now: float = Time.get_unix_time_from_system()
+	var box: VBoxContainer = Ui.vbox(Ui.GAP)
+	var full: bool = game.energy >= game.bal.energy_max
+	var wait: float = game.seconds_to_next_energy(now)
+	var body: String = Strings.OUT_FULL if full else Strings.OUT_BODY % [int(game.bal.energy_regen_seconds), int(wait) / 60, int(wait) % 60]
+	box.add_child(Ui.label(body, Ui.fs("label"), Ui.col("muted")))
+	var can_buy: bool = game.coins >= game.bal.refill_price and not full
+	var buy_text: String = Strings.REFILL % game.bal.refill_price if game.coins >= game.bal.refill_price else Strings.REFILL_SHORT % game.bal.refill_price
+	var buy: Button = Ui.button(buy_text, func() -> void:
+		if game.buy_refill(Time.get_unix_time_from_system()):
+			Sfx.play("coin")
+			_save()
+			_refresh()
+			_close_sheet())
+	buy.disabled = not can_buy
+	box.add_child(buy)
+	var keep: Button = Ui.button(Strings.KEEP, _close_sheet, 0.0, "SecondaryButton")
+	box.add_child(keep)
+	_show_sheet(box, Strings.OUT_TITLE if game.energy <= 0 else Strings.ENERGY_NAME % [game.energy, game.bal.energy_max])
+	(buy if can_buy else keep).grab_focus.call_deferred()
+
+
+func show_help() -> void:
+	var box: VBoxContainer = Ui.vbox(Ui.GAP)
+	var icons: Array[String] = ["bolt", "plus", "coin"]
+	for i: int in Strings.HELP_CARDS.size():
+		var card: Array = Strings.HELP_CARDS[i]
+		var p: PanelContainer = Ui.panel(Ui.col("surface_alt"), Tokens.RADIUS_CARD)
+		var h: HBoxContainer = Ui.hbox()
+		h.add_child(UiIcons.Glyph.new(icons[i], Ui.col("primary") if i != 2 else Ui.col("gold"), 80))
+		var v: VBoxContainer = Ui.vbox(4)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_child(Ui.label(str(card[0]), Ui.fs("body"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT))
+		v.add_child(Ui.label(str(card[1]), Ui.fs("label"), Ui.col("muted"), HORIZONTAL_ALIGNMENT_LEFT))
+		h.add_child(v)
+		p.add_child(h)
+		box.add_child(p)
+	box.add_child(Ui.label(Strings.HELP_ACCESS, Ui.fs("caption"), Ui.col("muted"), HORIZONTAL_ALIGNMENT_LEFT))
+	box.add_child(Ui.label(Strings.HELP_KEYS, Ui.fs("caption"), Ui.col("muted"), HORIZONTAL_ALIGNMENT_LEFT))
+	_show_sheet(box, Strings.HELP)
+
+
+func _mark_tip(id: String) -> void:
+	if tips.mark(id):
+		Save.set_value("tips", tips.to_array())
+
+
+func _update_tip() -> void:
+	var pair: Array[Vector2i] = TapInput.find_pair(game.board)
+	var any_ready: bool = false
+	for o: MergeGame.Order in game.orders:
+		if not game.cells_for(o).is_empty():
+			any_ready = true
+	_tip = tips.current(not pair.is_empty(), any_ready)
+	_board.tip_kind = _tip if _tip != Tips.SERVE else ""
+	_board.tip_cells.clear()
+	if _tip == Tips.CRATE:
+		_board.tip_cells.append(game.bal.crate_cell)
+	elif _tip == Tips.MERGE:
+		_board.tip_cells.append_array(pair)
+	if _tip != "":
+		_line.text = Tips.text(_tip)
+		_line.add_theme_color_override("font_color", Ui.col("ink"))
+		_line_sub.visible = false
+	elif _line.text == "" or _line.text == Tips.text(Tips.SERVE) or _line.text == Tips.text(Tips.MERGE) or _line.text == Tips.text(Tips.CRATE):
+		_say(Strings.TIP_MERGE if TapInput.find_pair(game.board).size() > 0 else Strings.TIP_CRATE, "")
+		_line.add_theme_color_override("font_color", Ui.col("muted"))
 	_board.queue_redraw()
+
+
+func _refresh() -> void:
+	_hud.refresh()
+	_rebuild_orders()
+	_update_tip()
+	_board.queue_redraw()
+
+
+func _rebuild_orders() -> void:
+	var had_focus: int = -1
+	for i: int in _cards.size():
+		if _cards[i].has_focus():
+			had_focus = i
+	Ui.clear(_orders)
+	_cards.clear()
+	for i: int in game.orders.size():
+		var card: OrderCard = OrderCard.new()
+		card.game = game
+		card.index = i
+		card.order = game.orders[i]
+		var idx: int = i
+		card.pressed.connect(func() -> void: serve(idx))
+		card.build()
+		_orders.add_child(card)
+		_cards.append(card)
+	if had_focus >= 0 and had_focus < _cards.size():
+		_cards[had_focus].grab_focus.call_deferred()
 
 
 func _save() -> void:
 	Save.set_value(SAVE_KEY, game.to_dict())
 
 
-func _refresh() -> void:
-	_refresh_hud()
-	Ui.clear(_orders)
-	var now: float = Time.get_unix_time_from_system()
-	for i: int in game.orders.size():
-		var o: MergeGame.Order = game.orders[i]
-		var can: bool = not game.cells_for(o).is_empty()
-		var card: PanelContainer = Ui.panel(Ui.PANEL if not can else Ui.PANEL_HI)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var col: VBoxContainer = Ui.vbox(8)
-		var icons: HBoxContainer = Ui.hbox(8)
-		icons.alignment = BoxContainer.ALIGNMENT_CENTER
-		var have: Array[Vector2i] = []
-		for it: Vector2i in o.items:
-			var icon: ItemIcon = ItemIcon.new()
-			icon.chain = game.bal.chains[it.x]
-			icon.tier = it.y
-			var found: Vector2i = game.board.find(it.x, it.y, have)
-			icon.ready_mark = found.x >= 0
-			if found.x >= 0:
-				have.append(found)
-			icon.custom_minimum_size = Vector2(ICON, ICON)
-			icons.add_child(icon)
-		col.add_child(icons)
-		var fresh: String = " +%d%%" % int(game.bal.fresh_bonus * 100.0) if game.is_fresh(o, now) else ""
-		col.add_child(Ui.label("%d coins%s" % [o.coins, fresh], Ui.FONT_SMALL - 6, Ui.GOLD))
-		var idx: int = i
-		var serve: Button = Ui.button("Serve", func() -> void: _serve(idx))
-		serve.disabled = not can
-		col.add_child(serve)
-		card.add_child(col)
-		_orders.add_child(card)
-	_board.queue_redraw()
+func _shell() -> Shell:
+	var n: Node = get_parent()
+	while n != null and not n is Shell:
+		n = n.get_parent()
+	return n as Shell
 
 
-func _refresh_hud() -> void:
-	var now: float = Time.get_unix_time_from_system()
-	_level.text = "Level %d  %d/%d xp" % [game.level, game.xp, game.xp_needed()]
-	_coins.text = "%d coins" % game.coins
-	var wait: float = game.seconds_to_next_energy(now)
-	_energy.text = "Energy %d/%d" % [game.energy, game.bal.energy_max] + (" (%d:%02d)" % [int(wait) / 60, int(wait) % 60] if wait > 0.0 else "")
-	_refill.text = "Refill %d" % game.bal.refill_price
-	_refill.disabled = game.coins < game.bal.refill_price or game.energy >= game.bal.energy_max
+func _shell_has_sheet() -> bool:
+	var s: Shell = _shell()
+	return s != null and s.has_sheet()
+
+
+func _show_sheet(content: Control, title: String) -> void:
+	var s: Shell = _shell()
+	if s != null:
+		s.show_sheet(content, title)
+
+
+func _close_sheet() -> void:
+	var s: Shell = _shell()
+	if s != null:
+		s.close_sheet()
+	_board.grab_focus.call_deferred()
