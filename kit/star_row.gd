@@ -14,7 +14,7 @@ func _draw() -> void:
 	var step: float = size.x / float(total)
 	for i: int in total:
 		var c: Vector2 = Vector2(step * (i + 0.5), size.y * 0.5)
-		var col: Color = Ui.GOLD if i < filled else Ui.PANEL_HI
+		var col: Color = Ui.col("gold") if i < filled else Ui.col("surface_alt")
 		draw_colored_polygon(star_points(c, star_size * 0.5), col)
 
 

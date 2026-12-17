@@ -1,48 +1,66 @@
 class_name Ui
 extends RefCounted
-## Theme and widget helpers shared by every screen.
+## Theme and widget helpers shared by every screen. Colours and sizes come from Tokens.
 
-const BG: Color = Color(0.09, 0.1, 0.14)
-const PANEL: Color = Color(0.15, 0.17, 0.23)
-const PANEL_HI: Color = Color(0.21, 0.24, 0.32)
-const TEXT: Color = Color(0.95, 0.95, 0.97)
-const MUTED: Color = Color(0.65, 0.68, 0.76)
-const GOOD: Color = Color(0.4, 0.85, 0.5)
-const BAD: Color = Color(0.95, 0.4, 0.4)
-const GOLD: Color = Color(1.0, 0.8, 0.3)
-const FONT: int = 44
-const FONT_BIG: int = 72
-const FONT_HUGE: int = 110
-const FONT_SMALL: int = 34
-const BUTTON_H: int = 132
-const RADIUS: int = 28
+const BUTTON_H: int = Tokens.TARGET
+const RADIUS: int = Tokens.RADIUS_CARD
 const GAP: int = 24
 const PAD: int = 40
 
 
-static func theme(accent: Color) -> Theme:
+static func col(role: String) -> Color:
+	return Tokens.col(role)
+
+
+static func fs(role: String) -> int:
+	return Tokens.font(role)
+
+
+## Reads theme, text size and reduce motion from the save into Tokens.
+static func load_settings() -> void:
+	Tokens.dark = Tokens.resolve_dark(int(Save.get_value("theme", 0)), DisplayServer.is_dark_mode())
+	Tokens.text_scale = Tokens.TEXT_SCALES[clampi(int(Save.get_value("text_scale", 0)), 0, Tokens.TEXT_SCALES.size() - 1)]
+	var rm: Variant = Save.get_value("reduce_motion")
+	Tokens.reduce_motion = bool(rm) if rm != null else DisplayServer.accessibility_should_reduce_animation()
+
+
+static func theme() -> Theme:
 	var t: Theme = Theme.new()
 	t.default_font = load("res://kit/Fredoka.ttf")
-	t.default_font_size = FONT
-	t.set_color("font_color", "Label", TEXT)
-	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var sb: StyleBoxFlat = box(accent if state != "disabled" else PANEL_HI)
-		if state == "pressed":
-			sb.bg_color = accent.darkened(0.25)
-		elif state == "hover":
-			sb.bg_color = accent.lightened(0.08)
-		elif state == "focus":
-			sb.bg_color = Color(0, 0, 0, 0)
-			sb.border_color = TEXT
-			sb.set_border_width_all(4)
-		t.set_stylebox(state, "Button", sb)
-	t.set_color("font_color", "Button", BG)
-	t.set_color("font_pressed_color", "Button", BG)
-	t.set_color("font_hover_color", "Button", BG)
-	t.set_color("font_focus_color", "Button", BG)
-	t.set_color("font_disabled_color", "Button", MUTED)
-	t.set_stylebox("panel", "PanelContainer", box(PANEL))
+	t.default_font_size = fs("body")
+	t.set_color("font_color", "Label", col("ink"))
+	_button_styles(t, "Button", col("primary"), col("on_primary"))
+	t.set_type_variation("SecondaryButton", "Button")
+	_button_styles(t, "SecondaryButton", col("surface_alt"), col("ink"))
+	t.set_type_variation("SuccessButton", "Button")
+	_button_styles(t, "SuccessButton", col("success"), col("on_success"))
+	t.set_stylebox("panel", "PanelContainer", box(col("surface")))
+	t.set_stylebox("grabber", "VScrollBar", box(col("primary"), 12))
+	t.set_stylebox("grabber_highlight", "VScrollBar", box(col("primary"), 12))
+	t.set_stylebox("scroll", "VScrollBar", box(Color(0, 0, 0, 0), 12))
 	return t
+
+
+static func _button_styles(t: Theme, type: String, bg: Color, fg: Color) -> void:
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb: StyleBoxFlat = box(bg, Tokens.RADIUS_CARD)
+		match state:
+			"pressed":
+				sb.bg_color = bg.darkened(0.15)
+			"hover":
+				sb.bg_color = bg.lightened(0.06)
+			"disabled":
+				sb.bg_color = col("surface_alt").lerp(col("bg"), 0.4)
+			"focus":
+				sb.bg_color = Color(0, 0, 0, 0)
+				sb.border_color = col("ink")
+				sb.set_border_width_all(6)
+				sb.set_expand_margin_all(6)
+		t.set_stylebox(state, type, sb)
+	for key: String in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
+		t.set_color(key, type, fg)
+	t.set_color("font_disabled_color", type, col("muted"))
+	t.set_font_size("font_size", type, fs("body"))
 
 
 static func box(color: Color, radius: int = RADIUS) -> StyleBoxFlat:
@@ -53,33 +71,47 @@ static func box(color: Color, radius: int = RADIUS) -> StyleBoxFlat:
 	sb.content_margin_right = PAD * 0.75
 	sb.content_margin_top = PAD * 0.4
 	sb.content_margin_bottom = PAD * 0.4
+	sb.anti_aliasing = true
 	return sb
 
 
-static func button(text: String, on_press: Callable, min_w: float = 0.0) -> Button:
+## kind: "" for primary, "SecondaryButton" or "SuccessButton".
+static func button(text: String, on_press: Callable, min_w: float = 0.0, kind: String = "") -> Button:
 	var b: Button = Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(min_w, BUTTON_H)
+	b.theme_type_variation = kind
 	b.pressed.connect(func() -> void:
 		Sfx.play("tap")
 		on_press.call())
 	return b
 
 
-static func label(text: String, size: int = FONT, color: Color = TEXT, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+static func icon_button(icon: String, name: String, on_press: Callable) -> IconButton:
+	var b: IconButton = IconButton.new()
+	b.icon_name = icon
+	b.accessibility_name = name
+	b.tooltip_text = name
+	b.pressed.connect(func() -> void:
+		Sfx.play("tap")
+		on_press.call())
+	return b
+
+
+static func label(text: String, size: int = -1, color: Color = Color.TRANSPARENT, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l: Label = Label.new()
 	l.text = text
 	l.horizontal_alignment = align
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_font_size_override("font_size", size if size > 0 else fs("body"))
+	l.add_theme_color_override("font_color", color if color.a > 0.0 else col("ink"))
 	return l
 
 
-static func panel(color: Color = PANEL) -> PanelContainer:
+static func panel(color: Color = Color.TRANSPARENT, radius: int = RADIUS) -> PanelContainer:
 	var p: PanelContainer = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(color))
+	p.add_theme_stylebox_override("panel", box(color if color.a > 0.0 else col("surface"), radius))
 	return p
 
 
@@ -107,6 +139,7 @@ static func spacer() -> Control:
 	var c: Control = Control.new()
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
 
 
