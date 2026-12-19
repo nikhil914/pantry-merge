@@ -168,6 +168,13 @@ const STAT_ROWS: Array[String] = [
 	"Best day", "Fastest fresh order", "Merges", "Items discovered", "Favourite family",
 ]
 const STATS_LOCAL: String = "Stats stay on this phone."
+const SIMPLE_TITLE: String = "Try the simple board?"
+const SIMPLE_BODY: String = "The 3D shelf is running slowly on this phone. The simple board plays the same and runs lighter. You can change it any time in Settings."
+const SIMPLE_YES: String = "Use the simple board"
+const SIMPLE_NO: String = "Keep the 3D shelf"
+const PERF_LINE: String = "%d fps\n%d draw calls\n%d triangles"
+const PERF_ON: String = "Performance overlay on"
+const PERF_OFF: String = "Performance overlay off"
 const QUIT: String = "Quit %s?"
 const QUIT_STAY: String = "Keep playing"
 const QUIT_GO: String = "Quit"

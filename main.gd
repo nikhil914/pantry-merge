@@ -12,7 +12,7 @@ func _ready() -> void:
 	super()
 	# First launch opens straight on the board; home comes after.
 	if not Save.get_value("pantry") is Dictionary:
-		start_game(0)
+		start_game.call_deferred(0)
 
 
 func _open_day() -> void:

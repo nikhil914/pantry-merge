@@ -21,6 +21,9 @@ var _line_sub: Label
 var _line_box: PanelContainer
 var _tip: String = ""
 var _tick: float = 0.0
+var _watch: QualityWatch
+var _perf: Label
+var _perf_tick: float = 0.0
 
 
 func setup(balance: MergeBalance, p_meta: PantryMeta = null) -> void:
@@ -80,9 +83,30 @@ func _ready() -> void:
 	_rebuild_orders()
 	_update_tip()
 	_board.grab_focus.call_deferred()
+	if int(Save.get_value("graphics", Graphics.AUTO)) == Graphics.AUTO and Graphics.is_3d(_board.quality):
+		_watch = QualityWatch.new(_board.quality, bool(Save.get_value("simple_offered", false)))
+	if OS.is_debug_build() and bool(Save.get_value("perf_overlay", false)):
+		_perf = Ui.label("", Ui.fs("caption"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT)
+		_perf.top_level = true
+		_perf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_perf.position = Vector2(24, 24)
+		add_child(_perf)
 
 
 func _process(delta: float) -> void:
+	if _watch != null:
+		match _watch.push(delta * 1000.0, delta):
+			"step_down":
+				Save.set_value("auto_level", _watch.level)
+				_board.set_quality(_watch.level, looks_palette())
+			"offer_simple":
+				Save.set_value("simple_offered", true)
+				_offer_simple()
+	if _perf != null:
+		_perf_tick += delta
+		if _perf_tick >= 0.5:
+			_perf_tick = 0.0
+			_perf.text = Strings.PERF_LINE % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))]
 	_tick += delta
 	if _tick < 1.0:
 		return
@@ -426,6 +450,21 @@ func _notes(notes: Array[Dictionary]) -> void:
 	if line != "":
 		Sfx.play("good")
 		_say(line, sub)
+
+
+## Asked once, when even the lightest 3D level is slow on this phone.
+func _offer_simple() -> void:
+	var box: VBoxContainer = Ui.vbox(Ui.GAP)
+	box.add_child(Ui.label(Strings.SIMPLE_BODY, Ui.fs("body"), Ui.col("ink")))
+	var yes: Button = Ui.button(Strings.SIMPLE_YES, func() -> void:
+		Save.set_value("graphics", Graphics.SET_SIMPLE)
+		_watch = null
+		_board.set_quality(Graphics.Level.SIMPLE)
+		_close_sheet())
+	box.add_child(yes)
+	box.add_child(Ui.button(Strings.SIMPLE_NO, _close_sheet, 0.0, "SecondaryButton"))
+	_show_sheet(box, Strings.SIMPLE_TITLE)
+	yes.grab_focus.call_deferred()
 
 
 func _first_win() -> void:

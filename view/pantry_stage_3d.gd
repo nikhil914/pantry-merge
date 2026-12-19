@@ -234,6 +234,8 @@ func _item_multi(chain: int, tier: int) -> MultiMeshInstance3D:
 	if _items.has(key):
 		return _items[key]
 	var mi: MultiMeshInstance3D = _multi(FoodMeshes.mesh(game.bal.chains[chain], tier), MAX_ITEMS, _mat, false)
+	# Foods get blob shadows; only the shelf, wall and crate cast real ones.
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_items[key] = mi
 	return mi
 
@@ -269,13 +271,21 @@ func _shelf_mesh() -> ArrayMesh:
 		for col: int in w:
 			var c: Color = palette.get("floor_a", Color("#f3e3c8")) if (col + row) % 2 == 0 else palette.get("floor_b", Color("#e9d4b2"))
 			var at: Vector3 = world(PantryStage.center_of(Vector2i(col, row)), top + 0.012)
-			MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, at), Vector3(0.9, 0.024, 0.9), 0.012, c, 1)
+			MeshKit.prism(b, Transform3D(Basis.IDENTITY, at - Vector3(0, 0.012, 0)), _tile_outline(), 0.024, c)
 	for sx: float in [-1.0, 1.0]:
 		var x: float = sx * (w * 0.5 + 0.22)
 		MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(x, 0.5, 0.0)), Vector3(0.16, 1.0, h + 0.3), 0.05, dark, 1)
 	MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(0, BASE * 0.5, h * 0.5 + 0.08)), Vector3(w + 0.6, BASE + 0.04, 0.12), 0.04, dark, 1)
 	b.ambient_occlusion(0, 0.18)
 	return b.commit()
+
+
+## Cubby floor: a 0.9 square with cut corners, light on triangles.
+static func _tile_outline() -> PackedVector2Array:
+	var h: float = 0.45
+	var k: float = 0.06
+	return PackedVector2Array([Vector2(-h + k, -h), Vector2(h - k, -h), Vector2(h, -h + k), Vector2(h, h - k),
+		Vector2(h - k, h), Vector2(-h + k, h), Vector2(-h, h - k), Vector2(-h, -h + k)])
 
 
 func _wall_mesh() -> ArrayMesh:
