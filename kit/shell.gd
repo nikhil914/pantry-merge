@@ -222,7 +222,22 @@ func show_settings() -> void:
 	scroll.add_child(list)
 	box.add_child(scroll)
 	var version: String = str(ProjectSettings.get_setting("application/config/version", ""))
-	box.add_child(Ui.label("%s %s" % [app_title(), version], Ui.fs("caption"), Ui.col("muted")))
+	var ver: Label = Ui.label("%s %s" % [app_title(), version], Ui.fs("caption"), Ui.col("muted"))
+	box.add_child(ver)
+	if OS.is_debug_build():
+		# Debug builds: five taps on the version toggle the performance overlay on the board.
+		ver.mouse_filter = Control.MOUSE_FILTER_STOP
+		var taps: Array[int] = [0]
+		ver.gui_input.connect(func(ev: InputEvent) -> void:
+			var mb: InputEventMouseButton = ev as InputEventMouseButton
+			if mb == null or not mb.pressed:
+				return
+			taps[0] += 1
+			if taps[0] >= 5:
+				taps[0] = 0
+				var on: bool = not bool(Save.get_value("perf_overlay", false))
+				Save.set_value("perf_overlay", on)
+				ver.text = Strings.PERF_ON if on else Strings.PERF_OFF)
 	_root.add_child(box)
 
 

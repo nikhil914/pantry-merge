@@ -9,7 +9,7 @@ Everything needed to pick up Pantry Merge as its own project, without reading th
 | Game | Pantry Merge |
 | Type | Standalone Android app, portrait |
 | Package | `com.redbrickdev.pantrymerge` |
-| Version | 1.0.0 (version code 1) |
+| Version | 1.2.0 (version code 3), unreleased. 1.1.0 was the UI redesign |
 | Engine | Godot 4.6.3 stable, GDScript, Compatibility renderer |
 | Tests | GUT 9.6.1, kept in `addons/gut` |
 | Code | [nikhil914/pantry-merge](https://github.com/nikhil914/pantry-merge), split out of [`apps/pantry_merge/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/pantry_merge) in [nikhil914/rolling-towers](https://github.com/nikhil914/rolling-towers) with its history |
@@ -48,10 +48,11 @@ All paths are relative to the repository root.
 | `export_presets.cfg` | One Android preset. Package `com.redbrickdev.pantrymerge`, arm64-v8a and armeabi-v7a, no Gradle build, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
 | `main.tscn`, `main.gd` | Entry scene. `main.gd` extends `Shell` (`kit/shell.gd`) and plugs in the title, levels and game view |
 | `rules/` | Game rules, no Node dependencies: `merge_balance.gd` (MergeBalance), `merge_board.gd` (MergeBoard), `merge_chain.gd` (MergeChain), `merge_game.gd` (MergeGame) |
-| `view/` | Thin views that draw rules state and forward input: `pantry_view.gd`, `board_canvas.gd`, `item_art.gd`, `item_icon.gd` |
+| `view/` | Thin views that draw rules state and forward input: `pantry_view.gd`, `board_canvas.gd` (input and play state), `pantry_stage.gd` with `pantry_stage_3d.gd` (the 3D shelf) and `pantry_stage_2d.gd` (the flat board), `mesh_kit.gd` and `food_meshes.gd` (clay shapes built in code), `mini_stage.gd`, `home_hero_3d.gd`, `shelf_showcase.gd`, `item_art.gd`, `item_icon.gd` |
+| `app/` | Pure classes around the rules, each with tests: `day_key.gd`, `specials.gd` (Today's specials), `streak.gd`, `pantry_stats.gd`, `achievements.gd`, `collection.gd` (looks and the 3D palette), `pantry_meta.gd` (ties them together), `graphics.gd`, `quality_watch.gd`, `effects_clock.gd` |
 | `data/` | Balance: `balance.tres` (MergeBalance with chains, written by `tools/make_data.gd`) |
 | `tools/` | `make_data.gd` regenerates the balance data. Run with `godot --headless --path . -s res://tools/make_data.gd`. The tuning tables live at the top of that script. `test.sh`, `build_apk.sh` and `shot.sh` (+ `shot.gd`) run the tests, export the APK and take screenshots |
-| `tests/unit/` | GUT tests: `test_merge_board.gd` (8 tests), `test_merge_game.gd` (11 tests) |
+| `tests/unit/` | GUT tests, 83 in all: rules, UI helpers, `test_engagement.gd`, `test_feel_and_quality.gd`, `test_stage_3d.gd` |
 | `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, Android back), `ui.gd`, `star_row.gd`, Fredoka font and its OFL licence |
 | `icon/` | `icon_192.png`, adaptive `foreground.png` and `background.png` (432x432) |
 
@@ -97,10 +98,21 @@ Keep the package name and the signing key. Android only installs an update over 
 - Git author `Nik <nikhilranjan914@gmail.com>`, Conventional Commit messages, no tool or assistant attribution anywhere.
 - Never create, read or commit keystores or passwords.
 
+## 1.2.0: 3D shelf and daily play
+
+Plan and log: `docs/3d-engagement.md`. Screenshots: `docs/screens/3d/`.
+
+- The board draws through `PantryStage`. Graphics Auto, High, Balanced or Saver use `PantryStage3D`; Simple board uses `PantryStage2D`, the 1.1.0 drawing. Rules, balance and energy are unchanged.
+- 3D on the Compatibility renderer: one sun (real shadows on High only, foods get blob shadows), orthographic camera at 48 degrees, one `MultiMeshInstance3D` per food, the viewport stops rendering while nothing moves. Full board on High: about 53k triangles, 40 mesh nodes, 4 materials (`tools/perf.sh`).
+- A sun with shadows comes out brighter in the Compatibility renderer, so it gets `SHADOW_ENERGY` of the plain sun's energy (`view/pantry_stage_3d.gd`).
+- Engagement: Today's specials (3 goals from the date seed, one swap a day), a streak with two freezes, 8 looks unlocked by play, day summary with bests, 15 achievements, local stats. Rewards are looks only.
+- First launch opens straight on the board; specials, looks and stats show after the first served order.
+
+New settings: `graphics` (0 Auto, 1 High, 2 Balanced, 3 Saver, 4 Simple board), `shake` (0 Off, 1 Low, 2 Full). New save keys, all with defaults so a 1.1 save loads: `stats`, `streak`, `specials`, `achievements`, `looks`, `auto_level`, `simple_offered`, `perf_overlay` (debug builds only; tap the version in Settings five times).
+
 ## Open ideas
 
 - More chains and a second board or room.
-- Daily order goal.
 - Art pass for item icons (currently drawn shapes).
 - Play Store listing, screenshots, privacy policy page and data safety form (none exist yet for this app).
 
@@ -108,4 +120,4 @@ Keep the package name and the signing key. Android only installs an update over 
 
 Paste this as the first message or the project instructions of a new project for this game:
 
-> You are working on **Pantry Merge**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.pantrymerge`, current version 1.0.0. The code is at https://github.com/nikhil914/pantry-merge. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
+> You are working on **Pantry Merge**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.pantrymerge`, current version 1.2.0. The code is at https://github.com/nikhil914/pantry-merge. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.

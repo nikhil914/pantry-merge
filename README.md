@@ -2,7 +2,7 @@
 
 Merge-2 with orders. A cosy pantry board: tap the crate to make basic ingredients, drag two identical items together to make the next one up the chain, and serve customer orders for coins and XP.
 
-Offline, no ads, no data collection. Android only, portrait. Package `com.redbrickdev.pantrymerge`.
+Offline, no ads, no data collection. Android only, portrait. Package `com.redbrickdev.pantrymerge`. Current version: 1.2.0 (3D shelf, Today's specials and pantry looks).
 
 ## Download
 
@@ -16,12 +16,14 @@ Godot 4.6.3 stable, GDScript with static typing, Compatibility renderer, GUT 9.6
 tools/test.sh               # GUT suite plus a 600-frame headless boot; fails on any error or warning
 tools/build_apk.sh          # unsigned release APK in build/
 tools/shot.sh out.png 1     # screenshot of level 1 under xvfb
+tools/perf.sh               # draw calls and triangles of the 3D board in three states, under xvfb
 godot --headless --path . -s res://tools/make_data.gd   # regenerate the balance data in data/
 ```
 
 | Folder | What |
 |---|---|
 | `rules/` | Game rules as RefCounted and Resource classes, no Nodes, tested headless |
+| `app/` | Pure classes around the rules: specials, streak, stats, achievements, looks, graphics levels, effects clock |
 | `view/` | Thin Control views that draw rules state and forward input |
 | `data/` | Balance `.tres` files, written by `tools/make_data.gd` |
 | `tests/unit/` | GUT tests |

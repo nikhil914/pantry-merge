@@ -5,7 +5,10 @@ extends ScrollContainer
 const TILE: float = 170.0
 
 
-func setup(bal: MergeBalance, found: Discovery, level: int) -> void:
+## With meta, the book ends with the pantry looks; on_wear(id) wears one. show_3d puts each family
+## on a 3D shelf above its grid.
+func setup(bal: MergeBalance, found: Discovery, level: int, meta: PantryMeta = null, on_wear: Callable = Callable(), show_3d: bool = false) -> void:
+	var pal: Dictionary = Collection.palette(meta.looks.worn(meta.values()) if meta != null else Collection.DEFAULTS, Tokens.dark)
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var list: VBoxContainer = Ui.vbox(Tokens.space(1))
@@ -24,6 +27,13 @@ func setup(bal: MergeBalance, found: Discovery, level: int) -> void:
 		st.autowrap_mode = TextServer.AUTOWRAP_OFF
 		head.add_child(st)
 		v.add_child(head)
+		if show_3d and open:
+			var shelf: ShelfShowcase = ShelfShowcase.new()
+			shelf.chain = ch
+			shelf.chain_index = ci
+			shelf.found = found
+			shelf.palette = pal
+			v.add_child(shelf)
 		var grid: GridContainer = GridContainer.new()
 		grid.columns = 4
 		grid.add_theme_constant_override("h_separation", 12)
@@ -46,4 +56,6 @@ func setup(bal: MergeBalance, found: Discovery, level: int) -> void:
 		v.add_child(grid)
 		p.add_child(v)
 		list.add_child(p)
+	if meta != null:
+		list.add_child(MetaUi.looks_panel(meta, on_wear))
 	add_child(list)
