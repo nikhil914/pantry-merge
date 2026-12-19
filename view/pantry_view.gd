@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 	game.tick_energy(Time.get_unix_time_from_system())
 	if game.energy != before:
 		_save()
-		_board.queue_redraw()
+		_board.redraw()
 	_hud.refresh()
 	for card: OrderCard in _cards:
 		if card.tick():
@@ -283,14 +283,14 @@ func _update_tip() -> void:
 	elif _line.text == "" or _line.text == Tips.text(Tips.SERVE) or _line.text == Tips.text(Tips.MERGE) or _line.text == Tips.text(Tips.CRATE):
 		_say(Strings.TIP_MERGE if TapInput.find_pair(game.board).size() > 0 else Strings.TIP_CRATE, "")
 		_line.add_theme_color_override("font_color", Ui.col("muted"))
-	_board.queue_redraw()
+	_board.redraw()
 
 
 func _refresh() -> void:
 	_hud.refresh()
 	_rebuild_orders()
 	_update_tip()
-	_board.queue_redraw()
+	_board.redraw()
 
 
 func _rebuild_orders() -> void:
