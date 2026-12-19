@@ -39,4 +39,17 @@ Play screen, full board, High: at most 80 mesh and multimesh nodes, 8 materials,
 
 ## Log
 
-Filled in as the phases land (see the PR for the final numbers).
+1. Audit and baseline: 44 tests, 2D board measured at 414 draw calls on the starting board and 1339 on a full board (Simple board, `tools/perf.sh` with `PERF_GRAPHICS=4`).
+2. Stage split: the 2D drawing moved behind `PantryStage2D`; a screenshot of the board matches 1.1.0 pixel for pixel.
+3. 3D shelf: stepped oak shelf, papered wall, 27 clay foods, crate with a lid. The Compatibility renderer draws a sun with shadows in its own pass, which comes out brighter, so that sun gets 0.26 of the energy.
+4. Feel: merges bring the two items together, then the new one pops with a puff per family; hit stop and a little shake from step 4 up; named haptic patterns; a "Served" stamp on the ticket.
+5. Engagement: specials, streak, looks, bests, achievements, stats, first-launch straight to the board.
+6. Performance: Auto steps down a level when the slowest tenth of frames stays over 20 ms for 3 s; foods do not cast real shadows. `Viewport.scaling_3d_scale` with bilinear scaling is used for render scale on the SubViewport.
+
+| State (High) | Draw calls | Triangles | Mesh nodes | Materials |
+|---|---|---|---|---|
+| Starting board | 190 | 20.7k | 15 | 4 |
+| Full board | 218 | 52.8k | 40 | 4 |
+| Full board, merges and a serve in flight | 219 | 55.1k | 40 | 4 |
+
+Counts include the 2D HUD and tickets, which take about 180 draw calls on their own (unchanged from 1.1.0). Measured under xvfb with llvmpipe; frame times there mean nothing, so the phone check in the PR is the real test.
