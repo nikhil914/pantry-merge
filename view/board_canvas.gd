@@ -86,6 +86,7 @@ func _gui_input(event: InputEvent) -> void:
 			_press_pos = mb.position
 			drag_pos = mb.position
 			dragging = false
+			redraw()
 		else:
 			_release(mb.position)
 		accept_event()
@@ -97,6 +98,7 @@ func _gui_input(event: InputEvent) -> void:
 			dragging = true
 			held = NO_CELL
 			Sfx.play("tap")
+			Sfx.feel("tick")
 		redraw()
 		return
 	_key_input(event)
@@ -152,6 +154,7 @@ func tap(target: Vector2i) -> void:
 		TapInput.Act.PICK, TapInput.Act.REPICK:
 			held = target
 			Sfx.play("tap", 1.1)
+			Sfx.feel("tick")
 			acted.emit("pick", target)
 		TapInput.Act.DROP:
 			held = NO_CELL
@@ -170,15 +173,17 @@ func _apply_move(from: Vector2i, to: Vector2i, release_pos: Vector2) -> void:
 		MergeBoard.Move.MERGED:
 			stage.on_merge(to, release_pos)
 			Sfx.merge(b.tier_at(to))
-			Sfx.feel("merge")
+			Sfx.feel("thud" if b.tier_at(to) >= 3 else "select")
 			acted.emit("merge", to)
 		MergeBoard.Move.MOVED:
 			stage.on_move(to, release_pos)
 			Sfx.play("swap")
+			Sfx.feel("tick")
 			acted.emit("move", to)
 		MergeBoard.Move.SWAPPED:
 			stage.on_swap(to, from, release_pos)
 			Sfx.play("swap")
+			Sfx.feel("tick")
 			acted.emit("swap", to)
 		_:
 			stage.on_drop(from, release_pos)
@@ -190,12 +195,12 @@ func _tap_crate() -> void:
 	if c.x >= 0:
 		stage.on_spawn(c)
 		Sfx.play("spawn")
-		Sfx.feel("spawn")
+		Sfx.feel("tick")
 		acted.emit("spawn", c)
 		return
 	stage.on_bonk()
 	Sfx.play("bonk")
-	Sfx.feel("bonk")
+	Sfx.feel("error")
 	acted.emit("crate_empty" if game.energy <= 0 else "board_full", game.bal.crate_cell)
 
 

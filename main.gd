@@ -45,6 +45,7 @@ func game_bar_extras(bar: HBoxContainer) -> void:
 
 func settings_extras(box: VBoxContainer) -> void:
 	box.add_child(_setting_row(Strings.SET_GRAPHICS, "graphics", Strings.GRAPHICS, Graphics.AUTO, false))
+	box.add_child(_setting_row(Strings.SET_SHAKE, "shake", Strings.SHAKES, 2, false))
 	var b: Button = Ui.button(Strings.SET_TIPS_AGAIN, func() -> void: pass, 360.0, "SecondaryButton")
 	b.pressed.connect(func() -> void:
 		Save.set_value("tips", [])

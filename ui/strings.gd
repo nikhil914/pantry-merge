@@ -36,6 +36,7 @@ const MERGED: String = "Merged into %s."
 const SPAWNED: String = "New %s."
 const SERVED: String = "Served for %d coins."
 const SERVED_FRESH: String = "Served fresh for %d coins."
+const SERVED_STAMP: String = "Served"
 const BOARD_FULL: String = "Board full. Merge or serve to make room."
 
 const ORDER_NAME: String = "Order %d: %s, %d coins"
@@ -79,6 +80,8 @@ const SET_TIPS_AGAIN: String = "Show again"
 const SET_TIPS_DONE: String = "Tips will show again"
 const SET_CREDITS: String = "Credits"
 const SET_GRAPHICS: String = "Graphics"
+const SET_SHAKE: String = "Screen shake"
+const SHAKES: Array[String] = ["Off", "Low", "Full"]
 const GRAPHICS: Array[String] = ["Auto", "High", "Balanced", "Saver", "Simple board"]
 const ON: String = "On"
 const OFF: String = "Off"

@@ -276,19 +276,19 @@ static func crate(style: Dictionary) -> Array[ArrayMesh]:
 	var wood: Color = style.get("crate", Color("#b07a4a"))
 	var dark: Color = style.get("crate_dark", Color("#7a4f2c"))
 	var b: MeshKit.Builder = MeshKit.Builder.new()
-	MeshKit.rounded_box(b, _at(0, 0.24, 0), Vector3(0.76, 0.46, 0.64), 0.06, wood, 2)
-	for y: float in [0.11, 0.33]:
-		MeshKit.rounded_box(b, _at(0, y, 0), Vector3(0.8, 0.07, 0.68), 0.025, dark, 1)
+	MeshKit.rounded_box(b, _at(0, 0.185, 0), Vector3(0.76, 0.37, 0.62), 0.06, wood, 2)
+	for y: float in [0.09, 0.27]:
+		MeshKit.rounded_box(b, _at(0, y, 0), Vector3(0.8, 0.065, 0.66), 0.025, dark, 1)
 	for sx: float in [-1.0, 1.0]:
-		MeshKit.rounded_box(b, _turn(Vector3(0, 0, 0.62 * sx), 0, 0.23, 0.33), Vector3(0.06, 0.5, 0.02), 0.01, dark, 1)
+		MeshKit.rounded_box(b, _turn(Vector3(0, 0, 0.5 * sx), 0, 0.18, 0.32), Vector3(0.06, 0.42, 0.02), 0.01, dark, 1)
 	if bool(style.get("woven", false)):
 		for i: int in 5:
-			MeshKit.rounded_box(b, _at(-0.3 + 0.15 * float(i), 0.22, 0.33), Vector3(0.04, 0.34, 0.02), 0.01, dark.lightened(0.15), 1)
+			MeshKit.rounded_box(b, _at(-0.3 + 0.15 * float(i), 0.18, 0.32), Vector3(0.04, 0.28, 0.02), 0.01, dark.lightened(0.15), 1)
 	b.ambient_occlusion()
 	var body: ArrayMesh = b.commit()
 	var l: MeshKit.Builder = MeshKit.Builder.new()
-	MeshKit.rounded_box(l, _at(0, 0.035, 0.36), Vector3(0.82, 0.07, 0.72), 0.03, wood.lightened(0.05), 2)
-	MeshKit.rounded_box(l, _at(0, 0.075, 0.36), Vector3(0.6, 0.03, 0.08), 0.012, dark, 1)
+	MeshKit.rounded_box(l, _at(0, 0.03, 0.33), Vector3(0.82, 0.06, 0.7), 0.03, wood.lightened(0.05), 2)
+	MeshKit.rounded_box(l, _at(0, 0.065, 0.33), Vector3(0.6, 0.03, 0.08), 0.012, dark, 1)
 	var lid: ArrayMesh = l.commit()
 	var out: Array[ArrayMesh] = [body, lid]
 	_cache[key] = out

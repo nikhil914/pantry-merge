@@ -72,6 +72,8 @@ func _process(delta: float) -> void:
 	game.tick_energy(Time.get_unix_time_from_system())
 	if game.energy != before:
 		_save()
+		if game.energy > before:
+			_board.energy_ticked()
 		_board.redraw()
 	_hud.refresh()
 	for card: OrderCard in _cards:
@@ -159,18 +161,20 @@ func serve(i: int) -> void:
 	var level_before: int = game.level
 	var chains_before: Array[int] = game.unlocked_chains()
 	var fresh: bool = game.is_fresh(o, Time.get_unix_time_from_system())
-	_board.play_serve(cells)
+	_board.play_serve(cells, i)
 	var paid: int = game.serve(i, Time.get_unix_time_from_system())
 	if paid <= 0:
 		return
 	Sfx.play("serve")
-	Sfx.feel("serve")
+	Sfx.feel("success")
+	get_tree().create_timer(0.15).timeout.connect(Sfx.play.bind("coin"))
 	_say((Strings.SERVED_FRESH if fresh else Strings.SERVED) % paid, "")
 	_mark_tip(Tips.SERVE)
 	_float_coins(i, paid)
 	_hud.bump_coins()
 	_save()
 	_refresh()
+	_stamp(i)
 	if game.level > level_before:
 		_level_up(chains_before)
 
@@ -189,6 +193,32 @@ func _float_coins(i: int, paid: int) -> void:
 	tw.tween_property(l, "global_position", _hud.coins_center() - Vector2(60, 40), Tokens.dur("slow") * 1.5).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(l, "modulate:a", 0.0, Tokens.dur("slow") * 1.5).set_ease(Tween.EASE_IN)
 	tw.chain().tween_callback(l.queue_free)
+
+
+## "Served" lands on the ticket that was just filled, then fades.
+func _stamp(i: int) -> void:
+	if i >= _cards.size():
+		return
+	var l: Label = Ui.label(Strings.SERVED_STAMP, Ui.fs("title"), Ui.col("success"))
+	l.top_level = true
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_outline_color", Ui.col("surface"))
+	l.add_theme_constant_override("outline_size", 12)
+	add_child(l)
+	var r: Rect2 = _cards[i].get_global_rect()
+	l.size = Vector2(r.size.x, 90)
+	l.global_position = r.get_center() - l.size * 0.5
+	l.pivot_offset = l.size * 0.5
+	l.rotation = -0.14
+	var tw: Tween = create_tween()
+	if Tokens.reduce_motion:
+		tw.tween_interval(0.5)
+	else:
+		l.scale = Vector2(1.5, 1.5)
+		tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.45)
+	tw.tween_property(l, "modulate:a", 0.0, Tokens.dur("base"))
+	tw.tween_callback(l.queue_free)
 
 
 func _level_up(chains_before: Array[int]) -> void:

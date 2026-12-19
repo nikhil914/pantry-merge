@@ -51,6 +51,7 @@ var _mat: StandardMaterial3D
 var _mat_dim: StandardMaterial3D
 var _mat_soft: StandardMaterial3D
 var _mat_glow: StandardMaterial3D
+var _mat_badge: StandardMaterial3D
 var _shelf: MeshInstance3D
 var _wall: MeshInstance3D
 var _crate: MeshInstance3D
@@ -121,6 +122,11 @@ func _make_materials() -> void:
 	_mat.rim_enabled = true
 	_mat.rim = 0.3
 	_mat.rim_tint = 0.5
+	# Family tags always show over the foods in front, like the step numbers written on them.
+	_mat_badge = _mat.duplicate() as StandardMaterial3D
+	_mat_badge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_badge.no_depth_test = true
+	_mat_badge.render_priority = 1
 	_mat_dim = _mat.duplicate() as StandardMaterial3D
 	_mat_dim.albedo_color = Color(0.62, 0.6, 0.6)
 	_mat_soft = StandardMaterial3D.new()
@@ -190,7 +196,7 @@ func _build_room() -> void:
 	_lid.mesh = parts[1]
 	_lid.material_override = _mat
 	_crate.add_child(_lid)
-	_lid.position = Vector3(0, 0.47, -0.36)
+	_lid.position = Vector3(0, 0.37, -0.33)
 
 
 func _build_pools() -> void:
@@ -203,7 +209,8 @@ func _build_pools() -> void:
 	MeshKit.ring(rb, Transform3D.IDENTITY, 0.5, 0.03, Color.WHITE, 20, 4)
 	_rings = _multi(rb.commit(), MAX_RINGS, _mat_glow, true)
 	for s: int in SHAPES:
-		_badges.append(_multi(FoodMeshes.badge(s), MAX_ITEMS, _mat, false))
+		_badges.append(_multi(FoodMeshes.badge(s), MAX_ITEMS, _mat_badge, false))
+		_badges[s].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_badge_counts.resize(SHAPES)
 
 
@@ -374,7 +381,7 @@ func _item_rect(c: Vector2i) -> Rect2:
 func _item_height(c: Vector2i) -> float:
 	var b: MergeBoard = game.board
 	if b.chain_at(c) == MergeBoard.CRATE:
-		return 0.55
+		return 0.44
 	if not b.is_item(c):
 		return 0.0
 	return food_height(b.chain_at(c), b.tier_at(c))
@@ -797,7 +804,7 @@ func _draw_overlay() -> void:
 		_overlay.draw_string(font, at + Vector2(-r, fs * 0.36), str(int(l[1]) + 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Tokens.INK)
 	var crate_cell: Vector2i = game.bal.crate_cell
 	if game.energy > 0 and game.board.chain_at(crate_cell) == MergeBoard.CRATE:
-		var top: Vector3 = world(PantryStage.center_of(crate_cell), floor_y(crate_cell.y) + 0.62) + Vector3(0.3 + crate_shake(), 0, 0.2)
+		var top: Vector3 = world(PantryStage.center_of(crate_cell), floor_y(crate_cell.y) + 0.5) + Vector3(0.3 + crate_shake(), 0, 0.2)
 		var bp: Vector2 = _project(top)
 		var u: float = _ppu
 		var glow: float = crate_glow / GLOW_TIME
