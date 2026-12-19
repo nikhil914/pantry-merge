@@ -7,6 +7,9 @@ signal finished(won: bool, stars: int, text: String)
 const SAVE_KEY: String = "pantry"
 
 var game: MergeGame
+var meta: PantryMeta
+## The Today button in the top bar; shown once the first order is served.
+var today_button: Control
 var tips: Tips = Tips.new()
 var book: Discovery = Discovery.new()
 var _hud: PantryHud
@@ -20,7 +23,8 @@ var _tip: String = ""
 var _tick: float = 0.0
 
 
-func setup(balance: MergeBalance) -> void:
+func setup(balance: MergeBalance, p_meta: PantryMeta = null) -> void:
+	meta = p_meta if p_meta != null else PantryMeta.new(balance)
 	game = MergeGame.new(balance)
 	var saved: Variant = Save.get_value(SAVE_KEY)
 	if not (saved is Dictionary and game.from_dict(saved)):
@@ -30,6 +34,20 @@ func setup(balance: MergeBalance) -> void:
 	book.from_array(Save.get_value("discovered", []))
 	if book.seed_from_board(game.board) > 0:
 		Save.set_value("discovered", book.to_array())
+	meta.level = game.level
+	meta.found = book.count()
+
+
+## Writes the specials, streak, stats, achievements and looks into the save.
+static func store(m: PantryMeta) -> void:
+	var d: Dictionary = m.to_save()
+	for k: String in d:
+		Save.data[k] = d[k]
+	Save.flush()
+
+
+func looks_palette() -> Dictionary:
+	return Collection.palette(meta.looks.worn(meta.values()), Tokens.dark)
 
 
 func _ready() -> void:
@@ -44,6 +62,7 @@ func _ready() -> void:
 	_board = BoardCanvas.new()
 	_board.game = game
 	_board.quality = Graphics.current()
+	_board.palette = looks_palette()
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_board.acted.connect(_on_acted)
 	add_child(_board)
@@ -101,6 +120,7 @@ func _on_acted(kind: String, cell: Vector2i) -> void:
 			_say(Strings.SPAWNED % Describe.item_name(game.bal, b.chain_at(cell), b.tier_at(cell)), Describe.next_line(game.bal, b.chain_at(cell), b.tier_at(cell)))
 			book.add(b.chain_at(cell), b.tier_at(cell))
 			_mark_tip(Tips.CRATE)
+			_notes(meta.on_spawn(DayKey.today(), game.level, book.count()))
 		"merge":
 			var ch: int = b.chain_at(cell)
 			var t: int = b.tier_at(cell)
@@ -108,6 +128,7 @@ func _on_acted(kind: String, cell: Vector2i) -> void:
 			_say(Strings.MERGED % made, Describe.item_line(game.bal, ch, t).split(" · ")[1] + " · " + Describe.next_line(game.bal, ch, t))
 			book.add(ch, t)
 			_mark_tip(Tips.MERGE)
+			_notes(meta.on_merge(DayKey.today(), ch, t, game.level, book.count()))
 		"move", "swap":
 			_say(Strings.MOVED % Describe.item_name(game.bal, b.chain_at(cell), b.tier_at(cell)), "")
 		"pick":
@@ -160,7 +181,13 @@ func serve(i: int) -> void:
 		return
 	var level_before: int = game.level
 	var chains_before: Array[int] = game.unlocked_chains()
-	var fresh: bool = game.is_fresh(o, Time.get_unix_time_from_system())
+	var now: float = Time.get_unix_time_from_system()
+	var fresh: bool = game.is_fresh(o, now)
+	var waited: float = now - o.created
+	var items: int = o.items.size()
+	var first: bool = meta.stats.served == 0
+	if first and today_button != null:
+		today_button.visible = true
 	_board.play_serve(cells, i)
 	var paid: int = game.serve(i, Time.get_unix_time_from_system())
 	if paid <= 0:
@@ -172,11 +199,18 @@ func serve(i: int) -> void:
 	_mark_tip(Tips.SERVE)
 	_float_coins(i, paid)
 	_hud.bump_coins()
+	var notes: Array[Dictionary] = meta.on_serve(DayKey.today(), items, fresh, waited, paid, game.level, book.count())
 	_save()
 	_refresh()
 	_stamp(i)
 	if game.level > level_before:
 		_level_up(chains_before)
+	elif first:
+		_first_win()
+	if not first:
+		_notes(notes)
+	else:
+		store(meta)
 
 
 func _float_coins(i: int, paid: int) -> void:
@@ -346,7 +380,90 @@ func _rebuild_orders() -> void:
 
 
 func _save() -> void:
+	var d: Dictionary = meta.to_save()
+	for k: String in d:
+		Save.data[k] = d[k]
 	Save.set_value(SAVE_KEY, game.to_dict())
+
+
+## Tells the player about the most important thing that just happened around the board.
+func _notes(notes: Array[Dictionary]) -> void:
+	if notes.is_empty():
+		return
+	store(meta)
+	var looks: Array[String] = []
+	for n: Dictionary in notes:
+		if str(n["kind"]) == "look":
+			looks.append(str(n["id"]))
+	for n: Dictionary in notes:
+		if str(n["kind"]) == "specials_done":
+			Sfx.play("level")
+			Sfx.feel("success")
+			_board.stage.burst(Vector2(game.board.w * 0.5, game.board.h * 0.5), -1, 24)
+			show_today(true, looks)
+			return
+	var line: String = ""
+	var sub: String = ""
+	for kind: String in ["look", "achievement", "goal", "best_day", "fastest"]:
+		for n: Dictionary in notes:
+			if str(n["kind"]) != kind:
+				continue
+			match kind:
+				"look":
+					line = Strings.NEW_LOOK % MetaUi.look_name(str(n["id"]))
+				"achievement":
+					line = Strings.NEW_ACHIEVEMENT % str(Strings.ACH_NAMES.get(str(n["id"]), ""))
+				"goal":
+					line = Strings.GOAL_DONE % MetaUi.goal_text(meta.specials.goals[int(n["index"])], game.bal)
+					sub = Strings.GOALS_LEFT % meta.specials.done_count()
+				"best_day":
+					line = Strings.NEW_BEST_DAY % meta.stats.best_day
+				"fastest":
+					line = Strings.NEW_FASTEST % MetaUi.clock_text(meta.stats.fastest_fresh)
+			break
+		if line != "":
+			break
+	if line != "":
+		Sfx.play("good")
+		_say(line, sub)
+
+
+func _first_win() -> void:
+	_board.stage.burst(Vector2(game.board.w * 0.5, game.board.h * 0.5), -1, 24)
+	var box: VBoxContainer = Ui.vbox(Ui.GAP)
+	box.add_child(Ui.label(Strings.FIRST_BODY, Ui.fs("body"), Ui.col("ink")))
+	box.add_child(MetaUi.specials_card(meta, Callable()))
+	var ok: Button = Ui.button(Strings.KEEP, _close_sheet)
+	box.add_child(ok)
+	_show_sheet(box, Strings.FIRST_TITLE)
+	ok.grab_focus.call_deferred()
+
+
+## Today's specials, bests and the next look. done shows it as the end of the day's specials.
+func show_today(done: bool = false, new_looks: Array[String] = []) -> void:
+	var box: VBoxContainer = Ui.vbox(Ui.GAP)
+	if done:
+		box.add_child(Ui.label(Strings.DONE_BODY, Ui.fs("body"), Ui.col("ink")))
+	for id: String in new_looks:
+		box.add_child(Ui.label(Strings.NEW_LOOK % MetaUi.look_name(id), Ui.fs("label"), Ui.col("success")))
+	box.add_child(MetaUi.specials_card(meta, Callable() if done else func(i: int) -> void:
+		if meta.swap(i):
+			store(meta)
+			show_today()))
+	var key: String = DayKey.today()
+	box.add_child(Ui.label(Strings.DAY_SERVED % [meta.stats.today_served(key), meta.stats.best_day], Ui.fs("label"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT))
+	var fastest: String = MetaUi.clock_text(meta.stats.fastest_fresh) if meta.stats.fastest_fresh > 0.0 else Strings.NONE_YET
+	box.add_child(Ui.label(Strings.DAY_FASTEST % fastest, Ui.fs("label"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT))
+	box.add_child(MetaUi.next_look_row(meta))
+	var keep: Button = Ui.button(Strings.KEEP, _close_sheet)
+	box.add_child(keep)
+	box.add_child(Ui.button(Strings.HOME, func() -> void:
+		var s: Shell = _shell()
+		if s != null:
+			s.close_sheet()
+			s.show_title(), 0.0, "SecondaryButton"))
+	_show_sheet(box, Strings.DONE_TITLE if done else Strings.TODAY)
+	keep.grab_focus.call_deferred()
 
 
 func _shell() -> Shell:
