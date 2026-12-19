@@ -23,6 +23,9 @@ var tip_cells: Array[Vector2i] = []
 var press: Vector2i = NO_CELL
 var drag_pos: Vector2 = Vector2.ZERO
 var dragging: bool = false
+## Graphics level (Graphics.Level) and the colours of the worn looks. Set before the board enters the tree.
+var quality: int = Graphics.Level.SIMPLE
+var palette: Dictionary = {}
 var _press_pos: Vector2 = Vector2.ZERO
 
 
@@ -43,13 +46,25 @@ func build_stage() -> void:
 		remove_child(stage)
 		stage.queue_free()
 	fx.reduce_motion = Tokens.reduce_motion
-	stage = PantryStage2D.new(self)
+	fx.shake_level = int(Save.get_value("shake", 2))
+	if palette.is_empty():
+		palette = Collection.palette(Collection.DEFAULTS, Tokens.dark)
+	stage = PantryStage3D.new(self) if Graphics.is_3d(quality) else PantryStage2D.new(self)
 	add_child(stage)
+
+
+## Switches the graphics level; the game state is untouched.
+func set_quality(level: int, looks: Dictionary = {}) -> void:
+	quality = level
+	if not looks.is_empty():
+		palette = looks
+	if is_inside_tree():
+		build_stage()
 
 
 func redraw() -> void:
 	if stage != null:
-		stage.queue_redraw()
+		stage.refresh()
 
 
 func cell_center(c: Vector2i) -> Vector2:

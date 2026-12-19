@@ -43,6 +43,7 @@ func _ready() -> void:
 	add_child(_orders)
 	_board = BoardCanvas.new()
 	_board.game = game
+	_board.quality = Graphics.current()
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_board.acted.connect(_on_acted)
 	add_child(_board)

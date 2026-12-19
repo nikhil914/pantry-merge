@@ -96,6 +96,11 @@ static func center_of(c: Vector2i) -> Vector2:
 	return Vector2(c) + Vector2(0.5, 0.5)
 
 
+## Asks for the board to be drawn again, for example after the held item or the focus changed.
+func refresh() -> void:
+	queue_redraw()
+
+
 # What happened
 
 func glide(c: Vector2i, from: Vector2, arc: float = 0.0) -> Anim:
