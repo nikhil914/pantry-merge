@@ -30,7 +30,7 @@ jobs:
   apk:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -129,6 +129,21 @@ jobs:
           rm out/aligned.apk
           if [ "$BUILD" = release ]; then rm -f "$ks"; fi
 
+      - name: Build signed Play bundle
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/upload.keystore"
+          trap 'rm -f "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"
+          GODOT=~/godot/godot tools/build_aab.sh
+          mv build/pantry_merge.aab "out/pantry-merge-${TAG#v}.aab"
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,4 +166,4 @@ jobs:
             fi
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" "$@"
           fi
-          gh release upload "$TAG" out/*.apk --clobber
+          gh release upload "$TAG" out/* --clobber
