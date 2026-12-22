@@ -45,7 +45,7 @@ All paths are relative to the repository root.
 | Path | What |
 |---|---|
 | `project.godot` | Project settings: 1080x1920 portrait, `canvas_items` stretch, `expand` aspect, autoloads `Save` and `Sfx` |
-| `export_presets.cfg` | One Android preset. Package `com.redbrickdev.pantrymerge`, arm64-v8a and armeabi-v7a, no Gradle build, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
+| `export_presets.cfg` | Two Android presets with the same package `com.redbrickdev.pantrymerge` and version code: `Android` (APK, no Gradle) and `Play` (AAB through Gradle, target SDK 36). arm64-v8a and armeabi-v7a, app data backup off. Exports exclude `tests/*`, `tools/*`, `addons/*` |
 | `main.tscn`, `main.gd` | Entry scene. `main.gd` extends `Shell` (`kit/shell.gd`) and plugs in the title, levels and game view |
 | `rules/` | Game rules, no Node dependencies: `merge_balance.gd` (MergeBalance), `merge_board.gd` (MergeBoard), `merge_chain.gd` (MergeChain), `merge_game.gd` (MergeGame) |
 | `view/` | Thin views that draw rules state and forward input: `pantry_view.gd`, `board_canvas.gd` (input and play state), `pantry_stage.gd` with `pantry_stage_3d.gd` (the 3D shelf) and `pantry_stage_2d.gd` (the flat board), `mesh_kit.gd` and `food_meshes.gd` (clay shapes built in code), `mini_stage.gd`, `home_hero_3d.gd`, `shelf_showcase.gd`, `item_art.gd`, `item_icon.gd` |
@@ -61,7 +61,8 @@ Also in this repository:
 | Path | What |
 |---|---|
 | `addons/gut/` | GUT 9.6.1 test framework (MIT, see `addons/gut/LICENSE.md`). Exports skip it |
-| `.github/workflows/release.yml` | Builds, signs and publishes the APK for a `v*` release tag |
+| `.github/workflows/release.yml` | Builds, signs and publishes the APK and the Play bundle for a `v*` release tag |
+| `docs/store/` | Play Store listing, graphics, screenshots and the release checklist |
 | `docs/release-notes/` | Notes for each release tag, used as the release body |
 
 ## Build, test, release
@@ -72,6 +73,8 @@ From the repository root, with `godot` 4.6.3 on `PATH` (or `GODOT=/path/to/godot
 tools/test.sh                # GUT suite + 600-frame headless boot, fails on any ERROR or WARNING
 tools/build_apk.sh           # unsigned release APK at build/pantry_merge-unsigned.apk
 tools/build_apk.sh debug     # debug export (needs GODOT_ANDROID_KEYSTORE_DEBUG_* set)
+tools/build_aab.sh           # Play Store bundle at build/pantry_merge.aab (needs a full Android SDK and JDK 17+)
+tools/store_art.sh           # launcher icons, store graphics and screenshots
 tools/shot.sh out.png 1      # screenshot of level 1 under xvfb; taps are window coords (540x960)
 ```
 
@@ -79,7 +82,7 @@ tools/shot.sh out.png 1      # screenshot of level 1 under xvfb; taps are window
 
 Release (signed APK on GitHub):
 
-1. Bump `config/version` in `project.godot` and `version/code` in `export_presets.cfg`.
+1. Bump `config/version` in `project.godot` and `version/code` in both presets of `export_presets.cfg`.
 2. Add notes at `docs/release-notes/vX.Y.Z.md`.
 3. Publish a GitHub release with tag `vX.Y.Z`, or run the **Release** workflow by hand with that tag ([Actions](https://github.com/nikhil914/pantry-merge/actions/workflows/release.yml)). `build: release` signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`; `build: debug` makes `com.redbrickdev.pantrymerge.debug` that installs next to the release app.
 4. Without the four secrets in this repository, a `release` build falls back to a debug APK.
@@ -114,7 +117,7 @@ New settings: `graphics` (0 Auto, 1 High, 2 Balanced, 3 Saver, 4 Simple board), 
 
 - More chains and a second board or room.
 - Art pass for item icons (currently drawn shapes).
-- Play Store listing, screenshots, privacy policy page and data safety form (none exist yet for this app).
+- Play Store submission: listing, graphics and form answers are ready in `docs/store/`; follow `docs/store/release.md`.
 
 ## Starter brief for a new project
 

@@ -15,6 +15,8 @@ Godot 4.6.3 stable, GDScript with static typing, Compatibility renderer, GUT 9.6
 ```sh
 tools/test.sh               # GUT suite plus a 600-frame headless boot; fails on any error or warning
 tools/build_apk.sh          # unsigned release APK in build/
+tools/build_aab.sh          # Play Store bundle in build/, signed when the keystore variables are set
+tools/store_art.sh          # launcher icons, Play Store graphics and screenshots
 tools/shot.sh out.png 1     # screenshot of level 1 under xvfb
 tools/perf.sh               # draw calls and triangles of the 3D board in three states, under xvfb
 godot --headless --path . -s res://tools/make_data.gd   # regenerate the balance data in data/
@@ -34,11 +36,13 @@ godot --headless --path . -s res://tools/make_data.gd   # regenerate the balance
 
 ## Release
 
-1. Bump `config/version` in `project.godot` and `version/code` in `export_presets.cfg`.
+1. Bump `config/version` in `project.godot` and `version/code` in both presets of `export_presets.cfg`.
 2. Add `docs/release-notes/vX.Y.Z.md`.
 3. Publish a GitHub release tagged `vX.Y.Z`, or run the **Release** workflow by hand with that tag.
 
 The workflow signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Use the same key as the 1.0.0 release so installed copies update. Without the secrets it builds a debug APK instead.
+
+The same workflow attaches the signed `.aab` for Google Play. The store listing and the release checklist are in [docs/store/](docs/store/), and the [privacy policy](https://nikhil914.github.io/pantry-merge/privacy/) is hosted.
 
 The full handoff report, with the rules as built and the project rules, is in [docs/handoff.md](docs/handoff.md).
 
