@@ -2,7 +2,7 @@ extends Node
 ## Draws the launcher icon layers, the store icon and the feature graphic from the game's own clay
 ## foods, and takes the store screenshots from the running game. Run with tools/store_art.sh.
 
-const STORE: String = "res://docs/store/"
+const STORE: String = "res://docs/store/graphics/"
 const JAR: Vector2i = Vector2i(1, 2)
 const ORANGE: Color = Color("#e08a3c")
 const ORANGE_LIGHT: Color = Color("#f0a85a")
@@ -105,6 +105,9 @@ func _icons() -> void:
 	var layer: Vector2i = Vector2i(432, 432)
 	(await _render(_ground(Vector2(layer)), layer, false)).save_png("res://icon/background.png")
 	(await _render(_jar(Vector2(layer), 0.5), layer, true)).save_png("res://icon/foreground.png")
+	var mono: Control = Control.new()
+	mono.draw.connect(_draw_mono.bind(mono))
+	(await _render(mono, layer, true)).save_png("res://icon/monochrome.png")
 	var full: Vector2i = Vector2i(512, 512)
 	var c: Control = Control.new()
 	c.add_child(_ground(Vector2(full)))
@@ -114,6 +117,23 @@ func _icons() -> void:
 	icon.save_png(STORE + "icon_512.png")
 	icon.resize(192, 192, Image.INTERPOLATE_LANCZOS)
 	icon.save_png("res://icon/icon_192.png")
+
+
+## The jar as one flat shape for Android's themed icons: lid, jar and a frill left clear.
+func _draw_mono(c: Control) -> void:
+	var mid: float = c.size.x * 0.5
+	var lid: StyleBoxFlat = Ui.box(Color.WHITE, 26)
+	c.draw_style_box(lid, Rect2(mid - 88.0, 112.0, 176.0, 56.0))
+	var top: PackedVector2Array = PackedVector2Array([Vector2(mid - 104.0, 180.0), Vector2(mid + 104.0, 180.0)])
+	var bottom: PackedVector2Array = PackedVector2Array()
+	for i: int in 9:
+		var x: float = lerpf(-104.0, 104.0, float(i) / 8.0)
+		var y: float = 236.0 if i % 2 == 0 else 252.0
+		top.append(Vector2(mid - x, y))
+		bottom.append(Vector2(mid + x, y + 16.0))
+	c.draw_colored_polygon(top, Color.WHITE)
+	bottom.append_array(PackedVector2Array([Vector2(mid + 104.0, 288.0), Vector2(mid + 72.0, 320.0), Vector2(mid - 72.0, 320.0), Vector2(mid - 104.0, 288.0)]))
+	c.draw_colored_polygon(bottom, Color.WHITE)
 
 
 func _feature() -> void:
