@@ -87,7 +87,8 @@ const ON: String = "On"
 const OFF: String = "Off"
 const THEMES: Array[String] = ["System", "Light", "Dark"]
 const TEXT_SIZES: Array[String] = ["Default", "Large", "Largest"]
-const CREDITS_BODY: String = "Fredoka font by the Fredoka Project Authors, SIL Open Font License 1.1.\nSounds are synthesised in the game.\nArt is drawn in code."
+const CREDITS_BODY: String = "Fredoka font by the Fredoka Project Authors, SIL Open Font License 1.1.\nSounds are synthesised in the game.\nArt is drawn in code.\nMade with Godot Engine."
+const LICENCE_ENGINE: String = "This game uses Godot Engine, available under the following license:"
 
 const BOOK_FOUND: String = "%d of %d found"
 const BOOK_LOCKED: String = "Opens at level %d"

@@ -6,6 +6,7 @@ extends Control
 const TOP_SAFE: int = 90
 const LEVEL_COLUMNS: int = 4
 const LEVEL_TILE: int = 210
+const LICENCES_H: int = 720
 
 var _bg: ColorRect
 var _root: MarginContainer
@@ -218,6 +219,7 @@ func show_settings() -> void:
 	list.add_child(_row(Strings.SET_CREDITS, Ui.button(Strings.SET_CREDITS, func() -> void:
 		var body: VBoxContainer = Ui.vbox()
 		body.add_child(Ui.label(Strings.CREDITS_BODY, Ui.fs("label"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT))
+		body.add_child(_licences())
 		show_sheet(body, Strings.SET_CREDITS), 360.0, "SecondaryButton")))
 	scroll.add_child(list)
 	box.add_child(scroll)
@@ -239,6 +241,18 @@ func show_settings() -> void:
 				Save.set_value("perf_overlay", on)
 				ver.text = Strings.PERF_ON if on else Strings.PERF_OFF)
 	_root.add_child(box)
+
+
+## Full licence texts for the font and the engine, in a scroll area so they fit at any text size.
+func _licences() -> ScrollContainer:
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, LICENCES_H)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var text: String = "%s\n\n%s\n\n%s" % [Strings.LICENCE_ENGINE, Engine.get_license_text().strip_edges(), FileAccess.get_file_as_string("res://kit/Fredoka-OFL.txt").strip_edges()]
+	var l: Label = Ui.label(text, Ui.fs("caption"), Ui.col("muted"), HORIZONTAL_ALIGNMENT_LEFT)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(l)
+	return scroll
 
 
 ## A labelled row with a button that cycles through values. Booleans are stored as bool, others as int.
