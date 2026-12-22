@@ -42,14 +42,19 @@ PLAYS FAIR
 
 Energy refills by itself, also while the game is closed, and coins you earn can top it up.
 
-## Release notes for the first upload (500 characters max)
-
-First release on Google Play. Merge ingredients on a 3D pantry shelf, serve orders, finish Today's specials and unlock new looks for your pantry.
-
 ## Category and tags
 
-- App or game: Game. Category: Puzzle. Free.
-- Tags: Merge, Puzzle, Casual, Offline (pick the closest ones Play Console offers)
+- Type: Game, free
+- Category: Puzzle
+- Tags, up to five: Merge puzzle, Puzzle, Casual, Restaurant & cooking
+
+The tag names come from [a published list](https://www.apptweak.com/en/aso-blog/complete-list-of-available-google-play-store-tags), because Google shows its own list only inside Play Console. Skip any that the picker does not offer.
+
+## Contact details
+
+- Email: required and shown publicly. Use an address you are happy to publish. The privacy policy sends people to it.
+- Website: https://nikhil914.github.io/ (recommended, not required)
+- Phone: optional, leave empty
 
 ## Privacy policy URL
 
@@ -57,10 +62,19 @@ https://nikhil914.github.io/pantry-merge/privacy/
 
 ## Graphics
 
-| Play Console field | File |
+| Field | File |
 |---|---|
-| App icon, 512x512 | `docs/store/icon_512.png` |
-| Feature graphic, 1024x500 | `docs/store/feature_graphic.png` |
-| Phone screenshots, 1080x1920 | `docs/store/screenshots/`, in number order |
+| App icon | `graphics/icon_512.png` |
+| Feature graphic | `graphics/feature_graphic.png` |
+| Phone screenshots | `graphics/screenshots/`, in number order |
 
-`tools/store_art.sh` redraws all of them, and the launcher icons in `icon/`, from the running game.
+Alt text for the screenshots:
+
+1. A wooden pantry shelf full of ingredients and bakes, with three customer orders above it
+2. Today's specials: three daily goals with a streak and the next look to unlock
+3. The recipe book with the Grain and Berry families
+4. The home screen with today's goals
+5. Statistics and achievements
+6. The pantry board in the dark theme
+
+`tools/store_art.sh` redraws the graphics here and the launcher icons in `icon/` from the running game.

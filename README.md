@@ -42,7 +42,7 @@ godot --headless --path . -s res://tools/make_data.gd   # regenerate the balance
 
 The workflow signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Use the same key as the 1.0.0 release so installed copies update. Without the secrets it builds a debug APK instead.
 
-The same workflow attaches the signed `.aab` for Google Play. The store listing and the release checklist are in [docs/store/](docs/store/), and the [privacy policy](https://nikhil914.github.io/pantry-merge/privacy/) is hosted.
+The same workflow attaches the signed `.aab` for Google Play. The steps for Play Console, the listing and the form answers are in [docs/store/](docs/store/README.md), and the [privacy policy](https://nikhil914.github.io/pantry-merge/privacy/) is hosted.
 
 The full handoff report, with the rules as built and the project rules, is in [docs/handoff.md](docs/handoff.md).
 

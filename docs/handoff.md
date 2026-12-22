@@ -54,7 +54,7 @@ All paths are relative to the repository root.
 | `tools/` | `make_data.gd` regenerates the balance data. Run with `godot --headless --path . -s res://tools/make_data.gd`. The tuning tables live at the top of that script. `test.sh`, `build_apk.sh` and `shot.sh` (+ `shot.gd`) run the tests, export the APK and take screenshots |
 | `tests/unit/` | GUT tests, 83 in all: rules, UI helpers, `test_engagement.gd`, `test_feel_and_quality.gd`, `test_stage_3d.gd` |
 | `kit/` | Shell shared with the other small games, first copied from [`apps/_kit/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/_kit) in rolling-towers and now kept here: `save.gd` (JSON save in `user://save.json`), `sfx.gd` (synthesised tones and haptics), `shell.gd` (title, level grid, settings, results, Android back), `ui.gd`, `star_row.gd`, Fredoka font and its OFL licence |
-| `icon/` | `icon_192.png`, adaptive `foreground.png` and `background.png` (432x432) |
+| `icon/` | `icon_192.png`, adaptive `foreground.png`, `background.png` and `monochrome.png` (432x432) |
 
 Also in this repository:
 
@@ -62,7 +62,7 @@ Also in this repository:
 |---|---|
 | `addons/gut/` | GUT 9.6.1 test framework (MIT, see `addons/gut/LICENSE.md`). Exports skip it |
 | `.github/workflows/release.yml` | Builds, signs and publishes the APK and the Play bundle for a `v*` release tag |
-| `docs/store/` | Play Store listing, graphics, screenshots and the release checklist |
+| `docs/store/` | Play Store steps, listing, form answers, graphics and screenshots |
 | `docs/release-notes/` | Notes for each release tag, used as the release body |
 
 ## Build, test, release
@@ -117,7 +117,7 @@ New settings: `graphics` (0 Auto, 1 High, 2 Balanced, 3 Saver, 4 Simple board), 
 
 - More chains and a second board or room.
 - Art pass for item icons (currently drawn shapes).
-- Play Store submission: listing, graphics and form answers are ready in `docs/store/`; follow `docs/store/release.md`.
+- Play Store submission: listing, graphics and form answers are ready in `docs/store/`; follow `docs/store/README.md`.
 
 ## Starter brief for a new project
 
