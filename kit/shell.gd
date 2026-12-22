@@ -221,6 +221,9 @@ func show_settings() -> void:
 		body.add_child(Ui.label(Strings.CREDITS_BODY, Ui.fs("label"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT))
 		body.add_child(_licences())
 		show_sheet(body, Strings.SET_CREDITS), 360.0, "SecondaryButton")))
+	var privacy: Button = Ui.button(Strings.SET_PRIVACY_OPEN, func() -> void: OS.shell_open(Strings.PRIVACY_URL), 360.0, "SecondaryButton")
+	privacy.accessibility_name = "%s: %s" % [Strings.SET_PRIVACY, Strings.SET_PRIVACY_OPEN]
+	list.add_child(_row(Strings.SET_PRIVACY, privacy))
 	scroll.add_child(list)
 	box.add_child(scroll)
 	var version: String = str(ProjectSettings.get_setting("application/config/version", ""))
