@@ -170,6 +170,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"
           GODOT=~/godot/godot tools/build_aab.sh
           mv build/pantry_merge.aab "out/pantry-merge-${TAG#v}.aab"
+          tools/check_bundle.sh "out/pantry-merge-${TAG#v}.aab"
 
       - name: Keep the files with this run
         if: env.PUBLISH != 'true'
