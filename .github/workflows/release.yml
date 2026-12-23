@@ -13,6 +13,10 @@ on:
         type: choice
         options: [debug, release]
         default: debug
+      publish:
+        description: attach the files to the GitHub release; when off, they are only kept with this run for 7 days
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ inputs.tag || github.event.release.tag_name }}
@@ -25,14 +29,23 @@ env:
   GODOT_VERSION: 4.6.3
   TAG: ${{ inputs.tag || github.event.release.tag_name }}
   BUILD: ${{ inputs.build || 'release' }}
+  PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
 
 jobs:
   apk:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the app version
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in project.godot"
+            exit 1
+          fi
 
       - name: Cache Godot and export templates
         id: godot-cache
@@ -67,6 +80,15 @@ jobs:
             echo "BUILD=debug" >> "$GITHUB_ENV"
           fi
 
+      - name: Check the signing secrets
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: tools/check_signing.sh
+
       - name: Cache debug keystore
         if: env.BUILD == 'debug'
         uses: actions/cache@v4
@@ -90,6 +112,12 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
           } >> "$GITHUB_ENV"
+
+      - name: Use Java 17
+        # Godot stores the first JAVA_HOME it sees, and its Gradle version cannot run on newer defaults.
+        run: |
+          test -x "$JAVA_HOME_17_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
 
       - name: Export unsigned APK
         run: |
@@ -129,7 +157,32 @@ jobs:
           rm out/aligned.apk
           if [ "$BUILD" = release ]; then rm -f "$ks"; fi
 
+      - name: Build signed Play bundle
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/upload.keystore"
+          trap 'rm -f "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"
+          GODOT=~/godot/godot tools/build_aab.sh
+          mv build/pantry_merge.aab "out/pantry-merge-${TAG#v}.aab"
+          tools/check_bundle.sh "out/pantry-merge-${TAG#v}.aab"
+
+      - name: Keep the files with this run
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pantry-merge-${{ env.TAG }}-${{ env.BUILD }}
+          path: out/
+          retention-days: 7
+          compression-level: 0
+
       - name: Publish
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -151,4 +204,4 @@ jobs:
             fi
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" "$@"
           fi
-          gh release upload "$TAG" out/*.apk --clobber
+          gh release upload "$TAG" out/* --clobber
