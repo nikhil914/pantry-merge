@@ -13,6 +13,10 @@ on:
         type: choice
         options: [debug, release]
         default: debug
+      publish:
+        description: attach the files to the GitHub release; when off, they are only kept with this run for 7 days
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ inputs.tag || github.event.release.tag_name }}
@@ -25,6 +29,7 @@ env:
   GODOT_VERSION: 4.6.3
   TAG: ${{ inputs.tag || github.event.release.tag_name }}
   BUILD: ${{ inputs.build || 'release' }}
+  PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
 
 jobs:
   apk:
@@ -74,6 +79,15 @@ jobs:
             echo "::warning::No release keystore secret, building a debug APK instead"
             echo "BUILD=debug" >> "$GITHUB_ENV"
           fi
+
+      - name: Check the signing secrets
+        if: env.BUILD == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: tools/check_signing.sh
 
       - name: Cache debug keystore
         if: env.BUILD == 'debug'
@@ -152,7 +166,17 @@ jobs:
           GODOT=~/godot/godot tools/build_aab.sh
           mv build/pantry_merge.aab "out/pantry-merge-${TAG#v}.aab"
 
+      - name: Keep the files with this run
+        if: env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pantry-merge-${{ env.TAG }}-${{ env.BUILD }}
+          path: out/
+          retention-days: 7
+          compression-level: 0
+
       - name: Publish
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -14,7 +14,7 @@ Requirements checked on 22 December 2026. Package `com.redbrickdev.pantrymerge`,
 No bundle exists yet. The only published build is the 1.0.0 APK, and Play takes an `.aab`.
 
 - [ ] Check that this repository has the Actions secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, with the key that signed 1.0.0. Without them the workflow only makes a debug APK.
-- [ ] Publish release `v1.2.0`, or run the **Release** workflow with tag `v1.2.0` and `build: release`. It attaches `pantry-merge-1.2.0.aab` and the APK to the release. To build on a PC instead, run `tools/build_aab.sh` with the `GODOT_ANDROID_KEYSTORE_RELEASE_*` variables set.
+- [ ] Publish release `v1.2.0`, or run the **Release** workflow with tag `v1.2.0`, `build: release` and `publish` ticked. It attaches `pantry-merge-1.2.0.aab` and the APK to the release. Without `publish`, the files stay with the workflow run for 7 days and no release is made. To build on a PC instead, run `tools/build_aab.sh` with the `GODOT_ANDROID_KEYSTORE_RELEASE_*` variables set.
 
 Every later upload needs a higher `version/code`, the same in both presets of `export_presets.cfg`, and a new `config/version` in `project.godot`. The workflow stops when the tag and `config/version` differ.
 

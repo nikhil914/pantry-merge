@@ -38,7 +38,7 @@ godot --headless --path . -s res://tools/make_data.gd   # regenerate the balance
 
 1. Bump `config/version` in `project.godot` and `version/code` in both presets of `export_presets.cfg`.
 2. Add `docs/release-notes/vX.Y.Z.md`.
-3. Publish a GitHub release tagged `vX.Y.Z`, or run the **Release** workflow by hand with that tag.
+3. Publish a GitHub release tagged `vX.Y.Z`, or run the **Release** workflow by hand with that tag and `publish` ticked.
 
 The workflow signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Use the same key as the 1.0.0 release so installed copies update. Without the secrets it builds a debug APK instead.
 

@@ -84,7 +84,7 @@ Release (signed APK on GitHub):
 
 1. Bump `config/version` in `project.godot` and `version/code` in both presets of `export_presets.cfg`.
 2. Add notes at `docs/release-notes/vX.Y.Z.md`.
-3. Publish a GitHub release with tag `vX.Y.Z`, or run the **Release** workflow by hand with that tag ([Actions](https://github.com/nikhil914/pantry-merge/actions/workflows/release.yml)). `build: release` signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`; `build: debug` makes `com.redbrickdev.pantrymerge.debug` that installs next to the release app.
+3. Publish a GitHub release with tag `vX.Y.Z`, or run the **Release** workflow by hand with that tag and `publish` ticked ([Actions](https://github.com/nikhil914/pantry-merge/actions/workflows/release.yml)). `build: release` signs with the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`; `build: debug` makes `com.redbrickdev.pantrymerge.debug` that installs next to the release app.
 4. Without the four secrets in this repository, a `release` build falls back to a debug APK.
 
 Keep the package name and the signing key. Android only installs an update over an app signed with the same key, and Play never allows a package name change.
