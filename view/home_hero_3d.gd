@@ -5,7 +5,7 @@ extends MiniStage
 const LOOP: float = 2.6
 
 var bal: MergeBalance
-## Shorter once the home screen also shows Today's specials.
+## Shorter once the home screen also shows Today's specials. The loaf hops lower to stay in view.
 var compact: bool = false
 var _crate: MeshInstance3D
 var _lid: MeshInstance3D
@@ -52,7 +52,7 @@ func _pose(k: float) -> void:
 	_lid.rotation.x = -0.9 * sin(PI * clampf(k / 0.3, 0.0, 1.0))
 	var hop: float = clampf((k - 0.08) / 0.4, 0.0, 1.0)
 	var e: float = 1.0 - pow(1.0 - hop, 3.0)
-	_loaf.position = Vector3(lerpf(0.0, 1.25, e), 0.5 * (1.0 - e) + 1.1 * sin(PI * hop), lerpf(0.0, 0.15, e))
+	_loaf.position = Vector3(lerpf(0.0, 1.25, e), 0.5 * (1.0 - e) + (0.5 if compact else 1.1) * sin(PI * hop), lerpf(0.0, 0.15, e))
 	var land: float = clampf((k - 0.48) / 0.12, 0.0, 1.0)
 	var s: float = 1.0 - 0.12 * sin(PI * land)
 	_loaf.scale = Vector3(1.5 / sqrt(s), 1.5 * s, 1.5 / sqrt(s))
