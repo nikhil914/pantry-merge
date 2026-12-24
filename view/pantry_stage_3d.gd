@@ -181,12 +181,19 @@ func _build_room() -> void:
 	_shelf = MeshInstance3D.new()
 	_shelf.mesh = _shelf_mesh()
 	_shelf.material_override = _mat
+	# Its own shade is baked; only the crate casts a real shadow.
+	_shelf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(_shelf)
 	_wall = MeshInstance3D.new()
 	_wall.mesh = _wall_mesh()
 	_wall.material_override = _mat
 	_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(_wall)
+	var skirt: MeshInstance3D = MeshInstance3D.new()
+	skirt.mesh = _skirt_mesh()
+	skirt.material_override = _mat_glow
+	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world.add_child(skirt)
 	var parts: Array[ArrayMesh] = FoodMeshes.crate(palette)
 	_crate = MeshInstance3D.new()
 	_crate.mesh = parts[0]
@@ -196,7 +203,7 @@ func _build_room() -> void:
 	_lid.mesh = parts[1]
 	_lid.material_override = _mat
 	_crate.add_child(_lid)
-	_lid.position = Vector3(0, 0.37, -0.33)
+	_lid.position = FoodMeshes.LID_AT
 
 
 func _build_pools() -> void:
@@ -233,7 +240,7 @@ func _item_multi(chain: int, tier: int) -> MultiMeshInstance3D:
 	var key: int = chain * 100 + tier
 	if _items.has(key):
 		return _items[key]
-	var mi: MultiMeshInstance3D = _multi(FoodMeshes.mesh(game.bal.chains[chain], tier), MAX_ITEMS, _mat, false)
+	var mi: MultiMeshInstance3D = _multi(FoodMeshes.mesh(game.bal.chains[chain], tier, level), MAX_ITEMS, _mat, false)
 	# Foods get blob shadows; only the shelf, wall and crate cast real ones.
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_items[key] = mi
@@ -267,25 +274,68 @@ func _shelf_mesh() -> ArrayMesh:
 		var z: float = float(row) + 0.5 - h * 0.5
 		var depth: float = 1.0 if row > 0 else 1.25
 		var zc: float = z if row > 0 else z - 0.125
-		MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(0, top * 0.5, zc)), Vector3(w + 0.3, top, depth), 0.03, wood if row % 2 == 0 else wood.darkened(0.04), 1)
+		var from: int = b.verts.size()
+		MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(0, top - STEP, zc)), Vector3(w + 0.3, STEP * 2.0, depth), 0.02, wood if row % 2 == 0 else wood.darkened(0.03), 1)
+		b.ambient_occlusion(from, 0.3)
 		for col: int in w:
 			var c: Color = palette.get("floor_a", Color("#f3e3c8")) if (col + row) % 2 == 0 else palette.get("floor_b", Color("#e9d4b2"))
-			var at: Vector3 = world(PantryStage.center_of(Vector2i(col, row)), top + 0.012)
-			MeshKit.prism(b, Transform3D(Basis.IDENTITY, at - Vector3(0, 0.012, 0)), _tile_outline(), 0.024, c)
+			_tile(b, world(PantryStage.center_of(Vector2i(col, row)), top), c, wood.lightened(0.12), wood.darkened(0.22))
+	# Side rails follow the steps, so they never shade the first column.
+	var slope: Basis = Basis(Vector3.RIGHT, Vector3.UP, Vector3(0, -STEP, 1.0))
+	var mid: float = BASE + STEP * float(h - 1) * 0.5
 	for sx: float in [-1.0, 1.0]:
-		var x: float = sx * (w * 0.5 + 0.22)
-		MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(x, 0.5, 0.0)), Vector3(0.16, 1.0, h + 0.3), 0.05, dark, 1)
-	MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(0, BASE * 0.5, h * 0.5 + 0.08)), Vector3(w + 0.6, BASE + 0.04, 0.12), 0.04, dark, 1)
-	b.ambient_occlusion(0, 0.18)
+		MeshKit.rounded_box(b, Transform3D(slope, Vector3(sx * (w * 0.5 + 0.21), mid + 0.12 - 0.45, 0.0)), Vector3(0.17, 0.9, h + 0.34), 0.05, dark, 2)
+	MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(0, BASE * 0.5, h * 0.5 + 0.1)), Vector3(w + 0.62, BASE + 0.12, 0.16), 0.05, dark, 2)
+	b.drop_undersides()
 	return b.commit()
 
 
-## Cubby floor: a 0.9 square with cut corners, light on triangles.
-static func _tile_outline() -> PackedVector2Array:
-	var h: float = 0.45
-	var k: float = 0.06
+## One recessed cell: a raised lip in the tray's wood, a shaded bevel, then the floor, darker at its edge.
+func _tile(b: MeshKit.Builder, at: Vector3, floor_c: Color, lip: Color, bevel: Color) -> void:
+	var rings: Array[Array] = [[0.468, 0.022, lip], [0.435, 0.022, lip], [0.415, 0.006, bevel], [0.415, 0.006, floor_c.darkened(0.16)], [0.35, 0.006, floor_c]]
+	var starts: Array[int] = []
+	for r: Array in rings:
+		starts.append(b.verts.size())
+		for p: Vector2 in _tile_outline(float(r[0])):
+			var up: Vector3 = Vector3.UP
+			if starts.size() == 3:
+				up = Vector3(-p.x, 0.6, -p.y).normalized()
+			b.vertex(at + Vector3(p.x, float(r[1]), p.y), up, r[2])
+	for i: int in rings.size() - 1:
+		if i == 2:
+			continue
+		for k: int in 8:
+			var n: int = (k + 1) % 8
+			b.quad(starts[i] + k, starts[i] + n, starts[i + 1] + n, starts[i + 1] + k)
+	var last: int = starts[rings.size() - 1]
+	for k: int in range(1, 7):
+		b.tri(last, last + k, last + k + 1)
+
+
+## A square with cut corners, light on triangles. h is half its side.
+static func _tile_outline(h: float) -> PackedVector2Array:
+	var k: float = 0.07
 	return PackedVector2Array([Vector2(-h + k, -h), Vector2(h - k, -h), Vector2(h, -h + k), Vector2(h, h - k),
 		Vector2(h - k, h), Vector2(-h + k, h), Vector2(-h, h - k), Vector2(-h, -h + k)])
+
+
+## Soft shade on the table round the foot of the tray.
+func _skirt_mesh() -> ArrayMesh:
+	var b: MeshKit.Builder = MeshKit.Builder.new()
+	var half: Vector2 = Vector2(game.board.w * 0.5 + 0.28, game.board.h * 0.5 + 0.16)
+	var starts: Array[int] = []
+	for ring: Vector2 in [Vector2(0.0, 0.42), Vector2(0.14, 0.2), Vector2(0.5, 0.0)]:
+		starts.append(b.verts.size())
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			for i: int in 4:
+				var a: float = corner.angle() - PI * 0.25 + PI * 0.5 * float(i) / 3.0
+				var p: Vector2 = half * corner + Vector2(cos(a), sin(a)) * ring.x
+				b.vertex(Vector3(p.x, 0.006, p.y + ring.x * 0.25), Vector3.UP, Color(0.16, 0.09, 0.05, ring.y))
+	for i: int in 2:
+		for k: int in 16:
+			var n: int = (k + 1) % 16
+			b.quad(starts[i] + k, starts[i] + n, starts[i + 1] + n, starts[i + 1] + k)
+	return b.commit()
 
 
 func _wall_mesh() -> ArrayMesh:
@@ -295,26 +345,48 @@ func _wall_mesh() -> ArrayMesh:
 	var c2: Color = palette.get("wall_b", Color("#eedcc0"))
 	var half_w: float = 9.0
 	var top: float = 16.0
-	_flat(b, Vector3(-half_w, -2.0, z), Vector3(half_w, top, z), a)
+	_flat(b, Vector3(-half_w, -0.1, z), Vector3(half_w, top, z), a)
+	_table(b, half_w, z)
 	match str(palette.get("pattern", "stripes")):
 		"stripes":
 			var x: float = -half_w
 			while x < half_w:
-				_flat(b, Vector3(x, -2.0, z + 0.01), Vector3(x + 0.35, top, z + 0.01), c2)
+				_flat(b, Vector3(x, 0.0, z + 0.01), Vector3(x + 0.35, top, z + 0.01), c2)
 				x += 0.8
 		"check":
-			for gy: int in 24:
+			for gy: int in 21:
 				for gx: int in 24:
 					if (gx + gy) % 2 == 0:
-						var p: Vector3 = Vector3(-half_w + gx * 0.75, -2.0 + gy * 0.75, z + 0.01)
+						var p: Vector3 = Vector3(-half_w + gx * 0.75, gy * 0.75, z + 0.01)
 						_flat(b, p, p + Vector3(0.75, 0.75, 0), c2)
 		"dots":
-			for gy: int in 18:
+			for gy: int in 15:
 				for gx: int in 19:
 					var dx: float = -half_w + gx * 1.0 + (0.5 if gy % 2 == 0 else 0.0)
-					MeshKit.chamfer_cylinder(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(dx, -1.5 + gy * 1.0, z + 0.01)), 0.12, 0.01, 0.0, c2, 8)
-	MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(0, floor_y(0) + 0.06, z + 0.06)), Vector3(game.board.w + 0.6, 0.12, 0.14), 0.04, palette.get("wood_dark", Color("#a0744a")), 1)
+					MeshKit.chamfer_cylinder(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(dx, 0.5 + gy * 1.0, z + 0.01)), 0.12, 0.01, 0.0, c2, 8)
+	MeshKit.rounded_box(b, Transform3D(Basis.IDENTITY, Vector3(0, floor_y(0) - 0.13, z + 0.14)), Vector3(game.board.w + 0.62, 0.5, 0.16), 0.05, palette.get("wood_dark", Color("#a0744a")), 2)
 	return b.commit()
+
+
+## The table the tray stands on: planks running left to right, in a tone between the wall and the wood.
+func _table(b: MeshKit.Builder, half_w: float, back: float) -> void:
+	var wood: Color = palette.get("wood", Color("#c99a66"))
+	var wall: Color = palette.get("wall", Color("#f6ead6"))
+	var tone: Color = palette.get("table", wood.lerp(wall, 0.55))
+	var z: float = back
+	var i: int = 0
+	while z < 16.0:
+		var c: Color = tone if i % 2 == 0 else tone.darkened(0.035)
+		var from: int = b.verts.size()
+		for p: Vector3 in [Vector3(-half_w, 0, z), Vector3(half_w, 0, z), Vector3(half_w, 0, z + 1.36), Vector3(-half_w, 0, z + 1.36)]:
+			b.vertex(p, Vector3.UP, c)
+		b.quad(from, from + 1, from + 2, from + 3)
+		from = b.verts.size()
+		for p: Vector3 in [Vector3(-half_w, 0, z + 1.36), Vector3(half_w, 0, z + 1.36), Vector3(half_w, 0, z + 1.4), Vector3(-half_w, 0, z + 1.4)]:
+			b.vertex(p, Vector3.UP, tone.darkened(0.2))
+		b.quad(from, from + 1, from + 2, from + 3)
+		z += 1.4
+		i += 1
 
 
 func _flat(b: MeshKit.Builder, lo: Vector3, hi: Vector3, c: Color) -> void:
@@ -391,7 +463,7 @@ func _item_rect(c: Vector2i) -> Rect2:
 func _item_height(c: Vector2i) -> float:
 	var b: MergeBoard = game.board
 	if b.chain_at(c) == MergeBoard.CRATE:
-		return 0.44
+		return 0.36
 	if not b.is_item(c):
 		return 0.0
 	return food_height(b.chain_at(c), b.tier_at(c))
@@ -400,7 +472,7 @@ func _item_height(c: Vector2i) -> float:
 func food_height(chain: int, tier: int) -> float:
 	var key: int = chain * 100 + tier
 	if not _heights.has(key):
-		_heights[key] = FoodMeshes.mesh(game.bal.chains[chain], tier).get_aabb().end.y
+		_heights[key] = FoodMeshes.mesh(game.bal.chains[chain], tier, level).get_aabb().end.y
 	return float(_heights[key])
 
 
@@ -805,7 +877,21 @@ func _sync_fx() -> void:
 
 # The overlay: step numbers, the crate's energy mark and the first-run pointer
 
+## Rounds the corners of the 3D view so it sits on the page like the panels round it.
+func _draw_corners() -> void:
+	var r: float = float(Tokens.RADIUS_CARD)
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+		var at: Vector2 = corner * size
+		var inward: Vector2 = Vector2.ONE - corner * 2.0
+		var pts: PackedVector2Array = PackedVector2Array([at - inward])
+		for i: int in 9:
+			var a: float = PI * 0.5 * float(i) / 8.0
+			pts.append(at + inward * (Vector2(r, r) - Vector2(sin(a), cos(a)) * r - (Vector2.ONE if i == 0 or i == 8 else Vector2.ZERO)))
+		_overlay.draw_colored_polygon(pts, Ui.col("bg"))
+
+
 func _draw_overlay() -> void:
+	_draw_corners()
 	var font: Font = get_theme_default_font()
 	for l: Array in _labels:
 		var at: Vector2 = l[0]

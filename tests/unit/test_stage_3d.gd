@@ -47,6 +47,8 @@ func test_food_meshes_fit_the_cubby_and_budget() -> void:
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			assert_eq(normals.size(), verts.size(), "normals present")
 			assert_true(m.surface_get_array_index_len(0) / 3 <= 1500, "%s %d triangles" % [bal.chains[ci].title, t])
+			var light: ArrayMesh = FoodMeshes.mesh(bal.chains[ci], t, Graphics.Level.SAVER)
+			assert_lt(light.surface_get_array_index_len(0), m.surface_get_array_index_len(0), "%s %d is lighter on Saver" % [bal.chains[ci].title, t])
 			var box: AABB = m.get_aabb()
 			assert_true(box.end.y <= FoodMeshes.MAX_HEIGHT, "%s %d height" % [bal.chains[ci].title, t])
 			assert_true(maxf(absf(box.position.x), absf(box.end.x)) <= 0.45 and maxf(absf(box.position.z), absf(box.end.z)) <= 0.45, "%s %d footprint" % [bal.chains[ci].title, t])
@@ -136,6 +138,7 @@ func test_simple_board_switch_keeps_the_game() -> void:
 	board.set_quality(Graphics.Level.BALANCED)
 	assert_true(board.stage is PantryStage3D)
 	assert_eq(board.game.to_dict(), before)
+	await wait_physics_frames(2)
 
 
 func test_reduce_motion_stills_the_board() -> void:

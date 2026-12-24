@@ -17,16 +17,33 @@ const RED: Color = Color("#d8404f")
 const INK: Color = Color("#3b2a1e")
 const BADGE: Color = Color("#fffaf2")
 
+const DISH: Color = Color("#8fb8d6")
+const TERRACOTTA: Color = Color("#d98458")
+const SPONGE: Color = Color("#f3c877")
+## Curve detail per graphics level.
+const DETAIL: Array[float] = [1.0, 0.8, 0.6]
+## Slices missing from the cakes and the cheese open toward the front left, away from the family tag.
+const CUT_FROM: float = 2.75
+const CUT_SPAN: float = 5.05
+
+## Where the lid hinges on the body.
+const LID_AT: Vector3 = Vector3(0, 0.285, -0.25)
+
 static var _cache: Dictionary = {}
 
 
-static func mesh(chain: MergeChain, tier: int) -> ArrayMesh:
-	var key: String = "%s:%d" % [chain.title, tier]
+## lod is a graphics level: the same shape with fewer steps round its curves on the lighter ones.
+static func mesh(chain: MergeChain, tier: int, lod: int = 0) -> ArrayMesh:
+	var step: int = clampi(lod, 0, DETAIL.size() - 1)
+	var key: String = "%s:%d:%d" % [chain.title, tier, step]
 	if _cache.has(key):
 		return _cache[key]
 	var b: MeshKit.Builder = MeshKit.Builder.new()
+	MeshKit.detail = DETAIL[step]
 	build(b, ItemArt.art_id(chain.title, tier), MeshKit.lift(chain.colour, 0.08))
+	MeshKit.detail = 1.0
 	b.ambient_occlusion()
+	b.drop_undersides()
 	var m: ArrayMesh = b.commit()
 	_cache[key] = m
 	return m
@@ -41,6 +58,7 @@ static func badge(shape: int) -> ArrayMesh:
 	var b: MeshKit.Builder = MeshKit.Builder.new()
 	MeshKit.prism(b, Transform3D.IDENTITY, badge_outline(shape, 1.18), 0.2, INK)
 	MeshKit.prism(b, Transform3D.IDENTITY, badge_outline(shape, 1.0), 0.32, BADGE)
+	b.drop_undersides()
 	var m: ArrayMesh = b.commit()
 	_cache[key] = m
 	return m
@@ -69,201 +87,254 @@ static func _turn(euler: Vector3, x: float, y: float, z: float) -> Transform3D:
 	return Transform3D(Basis.from_euler(euler), Vector3(x, y, z))
 
 
-static func _plate(b: MeshKit.Builder, r: float = 0.38) -> void:
+static func _plate(b: MeshKit.Builder, r: float = 0.4, col: Color = PLATE) -> void:
 	MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-		Vector2(0, 0), Vector2(r * 0.7, 0), Vector2(r * 0.72, 0.01), Vector2(r, 0.035), Vector2(r * 0.97, 0.05),
-		Vector2(r * 0.7, 0.03), Vector2(0, 0.03)]), PLATE, 16)
+		Vector2(r * 0.68, 0), Vector2(r, 0.035), Vector2(r * 0.97, 0.052), Vector2(r * 0.72, 0.03), Vector2(0, 0.03)]), col, 18)
 
 
-static func _bowl(b: MeshKit.Builder, col: Color, r: float = 0.34, h: float = 0.2) -> void:
+## Cake stand: a foot, a stem and a plate at height y.
+static func _stand(b: MeshKit.Builder, y: float, r: float, col: Color) -> void:
 	MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-		Vector2(0, 0), Vector2(r * 0.45, 0), Vector2(r * 0.48, 0.01), Vector2(r * 0.9, h * 0.6), Vector2(r, h),
-		Vector2(r * 0.93, h), Vector2(r * 0.6, h * 0.5), Vector2(0, h * 0.45)]), col, 16)
+		Vector2(0.2, 0), Vector2(0.2, 0.02), Vector2(0.07, 0.045), Vector2(0.07, y - 0.02), Vector2(r, y - 0.012), Vector2(r, y + 0.016), Vector2(0, y)]), col, 18)
 
 
-static func _layer(b: MeshKit.Builder, y: float, r: float, h: float, col: Color) -> void:
-	MeshKit.chamfer_cylinder(b, _at(0, y, 0), r, h, minf(0.03, h * 0.4), col, 16)
+static func _bowl(b: MeshKit.Builder, col: Color, r: float = 0.38, h: float = 0.2) -> void:
+	MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+		Vector2(r * 0.5, 0), Vector2(r * 0.5, 0.025), Vector2(r * 0.88, h * 0.55), Vector2(r, h), Vector2(r * 0.96, h + 0.018),
+		Vector2(r * 0.9, h), Vector2(r * 0.7, h * 0.6), Vector2(0, h * 0.55)]), col, 18)
+
+
+static func _layer(b: MeshKit.Builder, y: float, r: float, h: float, col: Color, sides: int = 16) -> void:
+	MeshKit.chamfer_cylinder(b, _at(0, y, 0), r, h, minf(0.03, h * 0.4), col, sides)
+
+
+## Cake layer with a slice cut out.
+static func _cut_layer(b: MeshKit.Builder, y: float, r: float, h: float, col: Color, inside: Color) -> void:
+	MeshKit.sliced_cylinder(b, _at(0, y, 0), r, h, minf(0.03, h * 0.4), col, inside, 18, CUT_FROM, CUT_SPAN)
+
+
+static func _leaf(b: MeshKit.Builder, at: Vector3, yaw: float, tilt: float, size: float, col: Color) -> void:
+	MeshKit.ball(b, Transform3D(Basis.from_euler(Vector3(0, yaw, tilt)), at), size, col, Vector3(1.45, 0.34, 0.8), 4, 8)
+
+
+## A strawberry lying on its side, tip toward the viewer, so it never reads as a tomato.
+static func _strawberry(b: MeshKit.Builder, at: Vector3, k: float, col: Color, seeds: int) -> void:
+	var xf: Transform3D = Transform3D(Basis.from_euler(Vector3(-0.95, 0, 0)) * Basis.from_scale(Vector3.ONE * k), at)
+	MeshKit.lathe(b, xf, PackedVector2Array([
+		Vector2(0, 0), Vector2(0.06, 0.025), Vector2(0.135, 0.11), Vector2(0.2, 0.22), Vector2(0.215, 0.29),
+		Vector2(0.17, 0.355), Vector2(0.07, 0.38), Vector2(0, 0.38)]), col, 14)
+	for i: int in 5:
+		var a: float = TAU * float(i) / 5.0 + 0.3
+		var leaf: Transform3D = xf * Transform3D(Basis.from_euler(Vector3(0, -a, -0.35)), Vector3(cos(a) * 0.12, 0.372, sin(a) * 0.12))
+		MeshKit.ball(b, leaf, 0.075, GREEN, Vector3(1.5, 0.35, 0.75), 3, 6)
+	for i: int in seeds:
+		var row: int = i % 3
+		var a2: float = PI * 0.5 + (float(i / 3) - float(seeds / 3 - 1) * 0.5) * 0.72 + (0.36 if row == 1 else 0.0)
+		var r: float = [0.125, 0.185, 0.215][row]
+		var y: float = [0.1, 0.19, 0.28][row]
+		MeshKit.ball(b, xf * _at(cos(a2) * r, y, sin(a2) * r), 0.018, Color("#ffe39a"), Vector3(1, 1.6, 1), 2, 5)
 
 
 static func build(b: MeshKit.Builder, id: String, base: Color) -> void:
 	match id:
 		"wheat":
+			# Leans back so the ears face the camera instead of pointing at it.
 			for i: int in 5:
-				var tilt: float = (float(i) - 2.0) * 0.22
-				var lean: float = 0.14 if i % 2 == 0 else -0.12
-				var xf: Transform3D = _turn(Vector3(lean, 0, -tilt), 0, 0.02, 0)
-				MeshKit.chamfer_cylinder(b, xf, 0.03, 0.3, 0.01, base.darkened(0.25), 6)
-				var top: Vector3 = xf * Vector3(0, 0.33, 0)
-				MeshKit.ball(b, Transform3D(Basis.from_euler(Vector3(lean, 0, -tilt)), top), 0.075, base, Vector3(0.85, 1.7, 0.85), 5, 8)
-			MeshKit.ring(b, _at(0, 0.11, 0), 0.075, 0.032, Color("#b95a14"), 12, 5)
+				var tilt: float = (float(i) - 2.0) * 0.3
+				var xf: Transform3D = _turn(Vector3(-0.62, 0, 0), 0, 0.06, 0.24) * _turn(Vector3(0, 0, -tilt), 0, 0, -0.02 * absf(float(i) - 2.0))
+				MeshKit.chamfer_cylinder(b, xf, 0.024, 0.3, 0.008, base.darkened(0.3), 5)
+				MeshKit.ball(b, xf * _at(0, 0.38, 0), 0.085, base if i % 2 == 0 else base.darkened(0.12), Vector3(0.8, 1.7, 0.8), 5, 8)
+				for side: float in [-1.0, 1.0]:
+					MeshKit.ball(b, xf * _turn(Vector3(0, 0, -0.5 * side), 0.05 * side, 0.31, 0.02), 0.05, base.lightened(0.12), Vector3(0.7, 1.4, 0.7), 3, 6)
+			MeshKit.ring(b, _turn(Vector3(-0.62, 0, 0), 0, 0.15, 0.17), 0.08, 0.036, Color("#b95a14"), 12, 5)
 		"flour":
 			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.24, 0), Vector2(0.29, 0.05), Vector2(0.3, 0.17), Vector2(0.26, 0.29),
-				Vector2(0.12, 0.36), Vector2(0.09, 0.38), Vector2(0.14, 0.43), Vector2(0, 0.45)]), Color("#f4ead8"), 14)
-			MeshKit.ring(b, _at(0, 0.37, 0), 0.1, 0.025, Color("#b07a4a"), 12, 5)
-			MeshKit.chamfer_cylinder(b, _turn(Vector3(PI * 0.5, 0, 0), 0, 0.17, 0.28), 0.09, 0.03, 0.01, base, 12)
+				Vector2(0.25, 0), Vector2(0.32, 0.05), Vector2(0.33, 0.16), Vector2(0.27, 0.28),
+				Vector2(0.12, 0.35), Vector2(0.1, 0.37), Vector2(0.19, 0.45), Vector2(0.15, 0.455), Vector2(0, 0.4)]), Color("#dfc49a"), 14)
+			MeshKit.ball(b, _at(0, 0.41, 0), 0.13, Color("#fffaf0"), Vector3(1, 0.5, 1), 4, 10)
+			MeshKit.ring(b, _at(0, 0.355, 0), 0.115, 0.028, Color("#a5512a"), 12, 5)
+			MeshKit.chamfer_cylinder(b, _turn(Vector3(1.25, 0, 0), 0, 0.17, 0.27), 0.13, 0.05, 0.015, Color("#fff5e2"), 14)
+			MeshKit.ball(b, _turn(Vector3(1.25, 0, 0), 0, 0.185, 0.32), 0.05, base.darkened(0.12), Vector3(0.7, 0.4, 1.4), 3, 7)
 		"dough":
-			MeshKit.ball(b, _at(0, 0.15, 0), 0.26, Color("#f3e2c4"), Vector3(1.15, 0.58, 1.0), 7, 14)
-			MeshKit.ball(b, _at(0.08, 0.27, 0.04), 0.1, Color("#f8ecd6"), Vector3(1.4, 0.45, 1.0), 4, 10)
+			MeshKit.rounded_box(b, _at(0, 0.03, 0), Vector3(0.78, 0.06, 0.6), 0.03, Color("#b9824f"), 1)
+			MeshKit.ball(b, _at(-0.04, 0.15, -0.06), 0.25, Color("#f7e6c6"), Vector3(1.1, 0.62, 0.86), 6, 14)
+			MeshKit.ball(b, _at(0.03, 0.275, -0.07), 0.1, Color("#fff3dc"), Vector3(1.4, 0.4, 1.0), 4, 9)
+			MeshKit.pill(b, _turn(Vector3(0, 0.12, 0), 0, 0.12, 0.21), 0.06, 0.5, Color("#d9a25f"), 9)
+			MeshKit.pill(b, _turn(Vector3(0, 0.12, 0), 0, 0.12, 0.21), 0.03, 0.74, Color("#8f5a30"), 7)
 		"bun":
 			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.29, 0), Vector2(0.31, 0.04), Vector2(0.29, 0.14), Vector2(0.22, 0.23),
-				Vector2(0.1, 0.28), Vector2(0, 0.29)]), Color("#d99a4e"), 16)
-			for i: int in 6:
-				var a: float = TAU * float(i) / 6.0 + 0.3
-				var rr: float = 0.1 if i % 2 == 0 else 0.16
-				var p: Vector3 = Vector3(cos(a) * rr, 0.27 - rr * 0.35, sin(a) * rr)
-				MeshKit.ball(b, Transform3D(Basis.from_euler(Vector3(0, a, 0)), p), 0.025, CREAM, Vector3(1.6, 0.6, 0.9), 3, 6)
+				Vector2(0.32, 0), Vector2(0.355, 0.05), Vector2(0.33, 0.15), Vector2(0.25, 0.245),
+				Vector2(0.12, 0.3), Vector2(0, 0.31)]), Color("#d98f3f"), 18)
+			for i: int in 9:
+				var a: float = TAU * float(i) / 9.0 + 0.3
+				var rr: float = [0.08, 0.17, 0.24][i % 3]
+				var top: float = [0.305, 0.275, 0.25][i % 3]
+				MeshKit.ball(b, Transform3D(Basis.from_euler(Vector3(0, a, 0)), Vector3(cos(a) * rr, top, sin(a) * rr)), 0.027, Color("#fff3d2"), Vector3(1.7, 0.7, 0.9), 3, 6)
 		"loaf":
-			MeshKit.rounded_box(b, _at(0, 0.15, 0), Vector3(0.66, 0.3, 0.42), 0.13, Color("#c98a45"), 2)
-			for i: int in 3:
-				var x: float = (float(i) - 1.0) * 0.18
-				MeshKit.rounded_box(b, _turn(Vector3(0, 0.5, 0), x, 0.3, 0), Vector3(0.05, 0.03, 0.3), 0.012, Color("#f1cf93"), 1)
+			MeshKit.rounded_box(b, _at(0, 0.175, 0), Vector3(0.8, 0.35, 0.46), 0.14, Color("#cf8a41"), 2)
+			for i: int in 4:
+				var x: float = (float(i) - 1.5) * 0.17
+				MeshKit.rounded_box(b, _turn(Vector3(0, 0.45, 0), x, 0.345, 0), Vector3(0.06, 0.03, 0.32), 0.014, Color("#f8dda4"), 1)
 		"layer_cake":
-			_plate(b)
-			_layer(b, 0.03, 0.26, 0.1, Color("#f6d48f"))
-			_layer(b, 0.13, 0.265, 0.035, CREAM)
-			_layer(b, 0.165, 0.26, 0.1, Color("#f6d48f"))
-			_layer(b, 0.265, 0.275, 0.05, Color("#fff1f2"))
-			MeshKit.ball(b, _at(0, 0.36, 0), 0.055, RED, Vector3.ONE, 5, 10)
+			_stand(b, 0.09, 0.4, PLATE)
+			_cut_layer(b, 0.09, 0.32, 0.1, SPONGE, Color("#ffdf9b"))
+			_cut_layer(b, 0.19, 0.325, 0.035, CREAM, CREAM)
+			_cut_layer(b, 0.225, 0.32, 0.1, SPONGE, Color("#ffdf9b"))
+			_cut_layer(b, 0.325, 0.335, 0.06, Color("#fffaf2"), Color("#fffaf2"))
+			for i: int in 5:
+				var a: float = CUT_FROM + CUT_SPAN * (float(i) + 0.5) / 5.0
+				MeshKit.ball(b, _at(cos(a) * 0.23, 0.405, sin(a) * 0.23), 0.05, RED, Vector3.ONE, 4, 8)
 		"berry":
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0.02), Vector2(0.1, 0.04), Vector2(0.2, 0.13), Vector2(0.24, 0.23), Vector2(0.2, 0.32),
-				Vector2(0.08, 0.36), Vector2(0, 0.36)]), base, 14)
-			for i: int in 5:
-				var a: float = TAU * float(i) / 5.0
-				MeshKit.ball(b, Transform3D(Basis.from_euler(Vector3(0, -a, 0.35)), Vector3(cos(a) * 0.07, 0.36, sin(a) * 0.07)), 0.06, GREEN, Vector3(1.4, 0.35, 0.7), 3, 6)
-			for i: int in 7:
-				var a2: float = TAU * float(i) / 7.0
-				MeshKit.ball(b, _at(cos(a2) * 0.215, 0.2 + 0.05 * float(i % 2), sin(a2) * 0.215), 0.016, CREAM, Vector3(1, 1.5, 1), 2, 5)
+			_strawberry(b, Vector3(0, 0.07, 0.21), 0.98, base.darkened(0.06), 12)
 		"berry_bowl":
-			_bowl(b, PLATE)
-			for i: int in 5:
-				var a: float = TAU * float(i) / 5.0
-				MeshKit.ball(b, _at(cos(a) * 0.15, 0.17, sin(a) * 0.15), 0.085, base, Vector3.ONE, 5, 9)
-			MeshKit.ball(b, _at(0, 0.23, 0), 0.085, base, Vector3.ONE, 5, 9)
-		"jam_jar":
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.19, 0), Vector2(0.21, 0.02), Vector2(0.21, 0.26), Vector2(0.19, 0.28),
-				Vector2(0.15, 0.3), Vector2(0, 0.3)]), JAM, 14)
-			_layer(b, 0.09, 0.215, 0.1, CREAM)
-			MeshKit.chamfer_cylinder(b, _at(0, 0.29, 0), 0.19, 0.08, 0.02, Color("#f0d9b5"), 14)
-			MeshKit.ball(b, _at(0, 0.14, 0.2), 0.05, RED, Vector3(1, 1, 0.4), 3, 8)
-		"berry_tart":
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.3, 0), Vector2(0.33, 0.03), Vector2(0.34, 0.1), Vector2(0.31, 0.12),
-				Vector2(0.29, 0.1), Vector2(0, 0.1)]), CRUST, 18)
-			_layer(b, 0.08, 0.29, 0.03, JAM)
-			for i: int in 7:
-				var a: float = TAU * float(i) / 7.0
-				MeshKit.ball(b, _at(cos(a) * 0.2, 0.13, sin(a) * 0.2), 0.055, base, Vector3.ONE, 4, 8)
-			MeshKit.ball(b, _at(0, 0.14, 0), 0.06, base, Vector3.ONE, 4, 8)
-		"berry_pie":
-			_plate(b)
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0.03), Vector2(0.32, 0.03), Vector2(0.34, 0.06), Vector2(0.3, 0.14), Vector2(0.2, 0.19),
-				Vector2(0, 0.21)]), CRUST, 18)
-			for i: int in 3:
-				var o: float = (float(i) - 1.0) * 0.13
-				MeshKit.rounded_box(b, _at(o, 0.19 - absf(o) * 0.2, 0), Vector3(0.05, 0.035, 0.5 - absf(o) * 0.8), 0.015, Color("#f2cf98"), 1)
-				MeshKit.rounded_box(b, _at(0, 0.2 - absf(o) * 0.2, o), Vector3(0.5 - absf(o) * 0.8, 0.035, 0.05), 0.015, Color("#f2cf98"), 1)
-			for p: Vector2 in [Vector2(0.065, 0.065), Vector2(-0.065, 0.065), Vector2(0.065, -0.065), Vector2(-0.065, -0.065)]:
-				MeshKit.ball(b, _at(p.x, 0.2, p.y), 0.035, JAM, Vector3(1, 0.6, 1), 3, 6)
-		"berry_gateau":
-			_plate(b)
-			_layer(b, 0.03, 0.26, 0.1, Color("#f2a7b8"))
-			_layer(b, 0.13, 0.265, 0.035, CREAM)
-			_layer(b, 0.165, 0.26, 0.1, Color("#f2a7b8"))
-			_layer(b, 0.265, 0.275, 0.05, CREAM)
-			for i: int in 5:
-				var a: float = TAU * float(i) / 5.0
-				MeshKit.ball(b, _at(cos(a) * 0.17, 0.35, sin(a) * 0.17), 0.05, base, Vector3.ONE, 4, 8)
-		"milk_drop":
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.12, 0.02), Vector2(0.2, 0.09), Vector2(0.22, 0.17), Vector2(0.18, 0.25),
-				Vector2(0.1, 0.33), Vector2(0.03, 0.4), Vector2(0, 0.42)]), Color("#e6f1fb"), 14)
-		"milk_bottle":
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.15, 0), Vector2(0.16, 0.02), Vector2(0.16, 0.24), Vector2(0.1, 0.32),
-				Vector2(0.08, 0.36), Vector2(0.08, 0.4), Vector2(0, 0.4)]), Color("#f7fbff"), 14)
-			MeshKit.chamfer_cylinder(b, _at(0, 0.39, 0), 0.088, 0.05, 0.015, Color("#4a86c5"), 12)
-			_layer(b, 0.09, 0.163, 0.09, Color("#bcd6ee"))
-		"cream":
-			_bowl(b, Color("#dbe9f5"))
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0.09), Vector2(0.25, 0.09), Vector2(0.25, 0.13), Vector2(0.19, 0.16), Vector2(0.19, 0.2),
-				Vector2(0.12, 0.23), Vector2(0.12, 0.27), Vector2(0.05, 0.3), Vector2(0, 0.35)]), Color("#fffaf0"), 14)
-		"butter":
-			_plate(b)
-			MeshKit.rounded_box(b, _at(0, 0.1, 0), Vector3(0.38, 0.15, 0.25), 0.04, Color("#f7d55c"), 2)
-			MeshKit.rounded_box(b, _turn(Vector3(0, 0.3, 0), 0.2, 0.06, 0.13), Vector3(0.1, 0.06, 0.08), 0.02, Color("#f7d55c"), 1)
-		"cheese_wheel":
-			MeshKit.chamfer_cylinder(b, Transform3D.IDENTITY, 0.32, 0.2, 0.05, Color("#f2c14e"), 18)
-			for p: Vector2 in [Vector2(0.12, 0.05), Vector2(-0.1, 0.12), Vector2(-0.05, -0.14), Vector2(0.15, -0.1)]:
-				MeshKit.ball(b, _at(p.x, 0.2, p.y), 0.04, Color("#d9a21b"), Vector3(1, 0.25, 1), 3, 8)
-		"sprout":
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.27, 0), Vector2(0.2, 0.06), Vector2(0.1, 0.09), Vector2(0, 0.1)]), Color("#8a5a3a"), 14)
-			MeshKit.chamfer_cylinder(b, _at(0, 0.08, 0), 0.022, 0.2, 0.006, DARK_GREEN, 6)
-			MeshKit.ball(b, _turn(Vector3(0, 0, 0.45), 0.1, 0.29, 0), 0.1, base, Vector3(1.4, 0.35, 0.8), 4, 8)
-			MeshKit.ball(b, _turn(Vector3(0, 0, -0.45), -0.1, 0.29, 0), 0.1, base, Vector3(1.4, 0.35, 0.8), 4, 8)
-		"herb":
-			for i: int in 3:
-				var tilt: float = (float(i) - 1.0) * 0.28
-				var xf: Transform3D = _turn(Vector3(0.1 * float(i % 2), 0, -tilt), 0, 0.02, 0)
-				MeshKit.chamfer_cylinder(b, xf, 0.018, 0.28, 0.006, DARK_GREEN, 6)
-				for k: int in 3:
-					var at: Vector3 = xf * Vector3(0.05 * (1.0 if k % 2 == 0 else -1.0), 0.17 + 0.08 * float(k), 0)
-					MeshKit.ball(b, Transform3D(Basis.from_euler(Vector3(0, float(k), 0.5 * (1.0 if k % 2 == 0 else -1.0))), at), 0.07, base if k != 1 else DARK_GREEN, Vector3(1.2, 0.4, 0.8), 3, 7)
-			MeshKit.ring(b, _at(0, 0.08, 0), 0.05, 0.022, Color("#c8a06a"), 12, 5)
-		"salad":
-			_bowl(b, WOOD)
+			_bowl(b, DISH)
 			for i: int in 6:
 				var a: float = TAU * float(i) / 6.0
-				MeshKit.ball(b, _at(cos(a) * 0.15, 0.17, sin(a) * 0.15), 0.1, base if i % 2 == 0 else DARK_GREEN, Vector3(1.1, 0.6, 1.1), 4, 8)
-			MeshKit.ball(b, _at(0.03, 0.24, 0.02), 0.065, RED, Vector3.ONE, 5, 9)
+				MeshKit.ball(b, _at(cos(a) * 0.21, 0.2, sin(a) * 0.21), 0.105, base if i % 2 == 0 else base.darkened(0.14), Vector3.ONE, 4, 8)
+			for i: int in 3:
+				var a2: float = TAU * float(i) / 3.0 + 0.5
+				MeshKit.ball(b, _at(cos(a2) * 0.09, 0.3, sin(a2) * 0.09), 0.1, base.lightened(0.08), Vector3.ONE, 4, 8)
+			_leaf(b, Vector3(0.05, 0.4, 0), 0.5, 0.2, 0.07, GREEN)
+		"jam_jar":
+			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+				Vector2(0.25, 0), Vector2(0.29, 0.03), Vector2(0.295, 0.23), Vector2(0.25, 0.3), Vector2(0.17, 0.315), Vector2(0.17, 0.34)]), JAM, 16)
+			MeshKit.lathe(b, _at(0, 0.33, 0), PackedVector2Array([
+				Vector2(0.225, -0.03), Vector2(0.18, 0.015), Vector2(0.175, 0.08), Vector2(0.14, 0.1), Vector2(0, 0.105)]), Color("#fff1d8"), 16)
+			MeshKit.ring(b, _at(0, 0.35, 0), 0.18, 0.022, Color("#3f8a46"), 16, 5)
+			MeshKit.rounded_box(b, _turn(Vector3(-0.1, 0, 0), -0.03, 0.15, 0.28), Vector3(0.3, 0.17, 0.05), 0.02, CREAM, 1)
+			MeshKit.ball(b, _at(-0.04, 0.155, 0.315), 0.055, RED, Vector3(1, 1, 0.4), 4, 8)
+		"berry_tart":
+			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+				Vector2(0.3, 0), Vector2(0.39, 0.13), Vector2(0.35, 0.15), Vector2(0.33, 0.12), Vector2(0, 0.12)]), JAM.darkened(0.12), 18)
+			for i: int in 14:
+				var a: float = TAU * float(i) / 14.0
+				MeshKit.ball(b, _at(cos(a) * 0.365, 0.1, sin(a) * 0.365), 0.068, CRUST, Vector3(1.0, 1.35, 1.0), 3, 6)
+			for i: int in 6:
+				var a2: float = TAU * float(i) / 6.0
+				MeshKit.ball(b, _at(cos(a2) * 0.2, 0.17, sin(a2) * 0.2), 0.085, base, Vector3.ONE, 4, 8)
+			MeshKit.lathe(b, _at(0, 0.12, 0), PackedVector2Array([
+				Vector2(0.12, 0), Vector2(0.12, 0.05), Vector2(0.07, 0.08), Vector2(0.07, 0.11), Vector2(0, 0.17)]), Color("#fffaf0"), 10)
+		"berry_pie":
+			_plate(b, 0.43, DISH)
+			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+				Vector2(0.33, 0.03), Vector2(0.375, 0.1), Vector2(0.3, 0.19), Vector2(0.17, 0.255), Vector2(0, 0.275)]), JAM, 18)
+			MeshKit.ring(b, _at(0, 0.12, 0), 0.355, 0.05, CRUST, 18, 6)
+			for i: int in 4:
+				var o: float = (float(i) - 1.5) * 0.155
+				var y: float = 0.255 - o * o * 0.75
+				MeshKit.rounded_box(b, _at(o, y, 0), Vector3(0.075, 0.04, 0.64 - absf(o) * 0.75), 0.018, Color("#f0c17c"), 1)
+				MeshKit.rounded_box(b, _at(0, y + 0.012, o), Vector3(0.64 - absf(o) * 0.75, 0.04, 0.075), 0.018, Color("#f8d499"), 1)
+		"berry_gateau":
+			_stand(b, 0.07, 0.42, Color("#f3cf72"))
+			_layer(b, 0.07, 0.35, 0.16, Color("#f08ba3"), 20)
+			for i: int in 10:
+				var a: float = TAU * float(i) / 10.0
+				MeshKit.ball(b, _at(cos(a) * 0.33, 0.23, sin(a) * 0.33), 0.055, CREAM, Vector3(1, 0.8, 1), 3, 7)
+			_layer(b, 0.23, 0.23, 0.13, Color("#fff1f2"), 16)
+			for i: int in 5:
+				var a2: float = TAU * float(i) / 5.0 + 0.3
+				MeshKit.ball(b, _at(cos(a2) * 0.14, 0.39, sin(a2) * 0.14), 0.068, base.darkened(0.08), Vector3.ONE, 4, 8)
+			MeshKit.ball(b, _at(0, 0.42, 0), 0.075, RED, Vector3.ONE, 5, 9)
+		"milk_drop":
+			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+				Vector2(0.33, 0), Vector2(0.33, 0.02), Vector2(0.28, 0.035), Vector2(0, 0.03)]), Color("#f4faff"), 16)
+			MeshKit.lathe(b, _at(0, 0.01, 0), PackedVector2Array([
+				Vector2(0.11, 0), Vector2(0.19, 0.06), Vector2(0.22, 0.15), Vector2(0.18, 0.25),
+				Vector2(0.09, 0.35), Vector2(0.03, 0.43), Vector2(0, 0.45)]), Color("#a9d2f2"), 14)
+			MeshKit.ball(b, _at(-0.1, 0.2, 0.15), 0.05, Color.WHITE, Vector3(0.8, 1.3, 0.6), 4, 7)
+		"milk_bottle":
+			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+				Vector2(0.18, 0), Vector2(0.21, 0.03), Vector2(0.21, 0.22), Vector2(0.12, 0.33), Vector2(0.105, 0.42)]), Color("#fbfdff"), 14)
+			MeshKit.chamfer_cylinder(b, _at(0, 0.41, 0), 0.13, 0.07, 0.02, Color("#3f7fc4"), 12)
+			_layer(b, 0.07, 0.216, 0.12, Color("#7fb4e2"), 14)
+		"cream":
+			_bowl(b, Color("#5f97c8"))
+			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+				Vector2(0.33, 0.15), Vector2(0.32, 0.21), Vector2(0.24, 0.25), Vector2(0.25, 0.29),
+				Vector2(0.16, 0.335), Vector2(0.17, 0.365), Vector2(0.08, 0.41), Vector2(0, 0.485)]), Color("#fffaf0"), 14)
+		"butter":
+			_plate(b, 0.43, DISH)
+			MeshKit.rounded_box(b, _at(-0.03, 0.14, -0.03), Vector3(0.5, 0.22, 0.32), 0.04, Color("#fbd84f"), 2)
+			MeshKit.rounded_box(b, _turn(Vector3(0.0, 0.25, 0), 0.05, 0.065, 0.22), Vector3(0.3, 0.07, 0.09), 0.025, Color("#ffe67d"), 1)
+		"cheese_wheel":
+			MeshKit.sliced_cylinder(b, Transform3D.IDENTITY, 0.4, 0.27, 0.05, Color("#f0ae2c"), Color("#ffe48c"), 20, CUT_FROM, CUT_SPAN)
+			for p: Vector2 in [Vector2(0.18, 0.1), Vector2(0.02, -0.22), Vector2(-0.24, -0.12), Vector2(0.24, -0.12), Vector2(0.1, 0.27)]:
+				MeshKit.ball(b, _at(p.x, 0.27, p.y), 0.05, Color("#c98416"), Vector3(1, 0.2, 1), 3, 8)
+			MeshKit.sliced_cylinder(b, _at(-0.03, 0.0, 0.05), 0.3, 0.2, 0.03, Color("#f0ae2c"), Color("#ffe48c"), 20, 1.72, 0.68)
+		"sprout":
+			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
+				Vector2(0.3, 0), Vector2(0.24, 0.07), Vector2(0.13, 0.12), Vector2(0, 0.13)]), Color("#8a5a3a"), 12)
+			MeshKit.chamfer_cylinder(b, _at(0, 0.1, 0), 0.026, 0.22, 0.006, DARK_GREEN, 6)
+			_leaf(b, Vector3(0.14, 0.35, 0), 0.0, 0.5, 0.13, base)
+			_leaf(b, Vector3(-0.14, 0.35, 0), 0.0, -0.5, 0.13, base.darkened(0.08))
+		"herb":
+			for i: int in 5:
+				var tilt: float = (float(i) - 2.0) * 0.36
+				var xf: Transform3D = _turn(Vector3(-0.62, 0, 0), 0, 0.06, 0.24) * _turn(Vector3(0, 0, -tilt), 0, 0, 0)
+				MeshKit.chamfer_cylinder(b, xf, 0.018, 0.34, 0.006, DARK_GREEN, 5)
+				for k: int in 3:
+					var out: float = [-1.0, 1.0, 0.0][k]
+					MeshKit.ball(b, xf * _turn(Vector3(0, 0, -0.7 * out), 0.07 * out, [0.24, 0.3, 0.4][k], 0.02), 0.068, base if (k + i) % 2 == 0 else DARK_GREEN, Vector3(0.75, 1.35, 0.4), 4, 7)
+			MeshKit.ring(b, _turn(Vector3(-0.62, 0, 0), 0, 0.15, 0.17), 0.07, 0.034, Color("#e0b26c"), 12, 5)
+		"salad":
+			_bowl(b, WOOD.darkened(0.12), 0.4, 0.21)
+			for i: int in 7:
+				var a: float = TAU * float(i) / 7.0
+				MeshKit.ball(b, Transform3D(Basis.from_euler(Vector3(0.4 * sin(a), 0, -0.4 * cos(a))), Vector3(cos(a) * 0.24, 0.24, sin(a) * 0.24)), 0.13, base if i % 2 == 0 else DARK_GREEN, Vector3(1.0, 0.5, 1.0), 4, 8)
+			MeshKit.ball(b, _at(0, 0.27, 0), 0.15, base.lightened(0.15), Vector3(1, 0.6, 1), 4, 9)
+			for p: Vector2 in [Vector2(0.1, 0.09), Vector2(-0.12, 0.05), Vector2(0.02, -0.13)]:
+				MeshKit.ball(b, _at(p.x, 0.34, p.y), 0.068, RED, Vector3.ONE, 4, 8)
 		"herb_soup":
-			_bowl(b, PLATE)
-			_layer(b, 0.13, 0.28, 0.03, Color("#7cb35a"))
-			MeshKit.ball(b, _at(0.06, 0.165, 0.02), 0.06, DARK_GREEN, Vector3(1.4, 0.3, 0.8), 3, 7)
-			MeshKit.ball(b, _at(-0.08, 0.165, -0.05), 0.05, DARK_GREEN, Vector3(1.4, 0.3, 0.8), 3, 7)
-		"garden_platter":
-			_plate(b, 0.4)
-			for p: Vector3 in [Vector3(-0.15, 0.08, -0.08), Vector3(0.05, 0.08, -0.15), Vector3(-0.05, 0.08, 0.1)]:
-				MeshKit.ball(b, _at(p.x, p.y, p.z), 0.11, base, Vector3(1.1, 0.55, 1.1), 4, 8)
-			MeshKit.ball(b, _at(0.16, 0.08, 0.05), 0.07, RED, Vector3.ONE, 5, 9)
-			MeshKit.ball(b, _at(0.06, 0.07, 0.2), 0.055, RED, Vector3.ONE, 4, 8)
-			MeshKit.lathe(b, _turn(Vector3(0, 0.4, PI * 0.5), 0.2, 0.07, -0.12), PackedVector2Array([
-				Vector2(0, 0), Vector2(0.04, 0.01), Vector2(0.035, 0.1), Vector2(0, 0.18)]), Color("#e98a35"), 8)
-		"bean":
-			MeshKit.ball(b, _at(0, 0.13, 0), 0.2, base, Vector3(1.3, 0.65, 0.95), 6, 12)
-			MeshKit.rounded_box(b, _at(0, 0.255, 0), Vector3(0.32, 0.02, 0.035), 0.01, Color("#6b4428"), 1)
-		"roasted_bean":
+			_bowl(b, TERRACOTTA, 0.4, 0.24)
 			for side: float in [-1.0, 1.0]:
-				var xf: Transform3D = _turn(Vector3(0, 0.5 * side, 0), 0.1 * side, 0.1, -0.05 * side)
-				MeshKit.ball(b, xf, 0.16, Color("#6b4428"), Vector3(1.3, 0.62, 0.95), 6, 12)
-				MeshKit.rounded_box(b, xf * Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 0)), Vector3(0.26, 0.02, 0.03), 0.01, Color("#3e2515"), 1)
+				MeshKit.rounded_box(b, _at(0.4 * side, 0.2, 0), Vector3(0.09, 0.05, 0.18), 0.02, TERRACOTTA.darkened(0.1), 1)
+			_layer(b, 0.17, 0.355, 0.05, Color("#86bf4e"), 18)
+			MeshKit.ring(b, _at(-0.03, 0.218, 0.02), 0.17, 0.02, CREAM, 14, 4)
+			_leaf(b, Vector3(0.07, 0.245, 0.0), 0.6, 0.1, 0.09, DARK_GREEN)
+			_leaf(b, Vector3(-0.07, 0.245, -0.04), -0.7, 0.1, 0.08, DARK_GREEN)
+		"garden_platter":
+			MeshKit.rounded_box(b, _at(0, 0.03, 0), Vector3(0.88, 0.06, 0.76), 0.03, Color("#a8713f"), 1)
+			for i: int in 5:
+				var a: float = TAU * float(i) / 5.0 + 0.4
+				MeshKit.ball(b, _at(-0.19 + cos(a) * 0.09, 0.2, -0.13 + sin(a) * 0.08), 0.1, GREEN if i % 2 == 0 else base, Vector3(1, 0.95, 1), 4, 8)
+			MeshKit.chamfer_cylinder(b, _at(-0.19, 0.05, -0.13), 0.06, 0.12, 0.01, Color("#b9dc8f"), 8)
+			for i: int in 3:
+				MeshKit.lathe(b, _turn(Vector3(1.35, 0.35 - 0.12 * float(i), 0), 0.08 + 0.12 * float(i), 0.12, -0.26), PackedVector2Array([
+					Vector2(0, 0), Vector2(0.055, 0.01), Vector2(0.05, 0.18), Vector2(0, 0.33)]), Color("#f08a2c"), 8)
+				MeshKit.ball(b, _at(0.05 + 0.12 * float(i), 0.15, -0.29), 0.05, GREEN, Vector3(0.8, 1.2, 0.8), 3, 6)
+			for p: Vector2 in [Vector2(-0.3, 0.17), Vector2(-0.14, 0.23), Vector2(0.02, 0.18)]:
+				MeshKit.ball(b, _at(p.x, 0.14, p.y), 0.09, RED, Vector3(1, 0.92, 1), 4, 9)
+		"bean":
+			MeshKit.ball(b, _at(0, 0.15, 0), 0.22, base.lightened(0.08), Vector3(1.35, 0.68, 1.0), 6, 12)
+			MeshKit.pill(b, _at(0, 0.29, 0.015), 0.022, 0.38, base.darkened(0.45), 6)
+		"roasted_bean":
+			for i: int in 3:
+				var xf: Transform3D = _turn(Vector3(0, [0.6, -0.5, 0.1][i], 0), [-0.2, 0.2, 0.0][i], [0.1, 0.1, 0.24][i], [0.09, 0.1, -0.08][i])
+				MeshKit.ball(b, xf, 0.15, Color("#6b4022") if i < 2 else Color("#7d4d2b"), Vector3(1.35, 0.66, 1.0), 5, 11)
+				MeshKit.pill(b, xf * _at(0, 0.093, 0.01), 0.018, 0.27, Color("#2f1a0e"), 6)
 		"ground_coffee":
-			MeshKit.rounded_box(b, _at(0, 0.19, 0), Vector3(0.42, 0.38, 0.28), 0.05, Color("#c9a06a"), 2)
-			MeshKit.rounded_box(b, _at(0, 0.4, 0), Vector3(0.44, 0.06, 0.3), 0.02, Color("#a97f4f"), 1)
-			MeshKit.chamfer_cylinder(b, _turn(Vector3(PI * 0.5, 0, 0), 0, 0.19, 0.155), 0.1, 0.02, 0.008, COFFEE, 14)
-			MeshKit.ball(b, _at(0, 0.19, 0.175), 0.05, Color("#a0704a"), Vector3(1.2, 0.9, 0.4), 3, 8)
+			MeshKit.rounded_box(b, _at(0, 0.18, -0.02), Vector3(0.48, 0.36, 0.32), 0.05, Color("#c08d52"), 2)
+			MeshKit.rounded_box(b, _at(0, 0.38, -0.02), Vector3(0.5, 0.1, 0.18), 0.03, Color("#8f5f34"), 1)
+			MeshKit.rounded_box(b, _at(0, 0.18, 0.145), Vector3(0.32, 0.22, 0.03), 0.012, CREAM, 1)
+			MeshKit.ball(b, _turn(Vector3(0, 0, 0.6), 0, 0.18, 0.165), 0.07, COFFEE, Vector3(1.3, 0.9, 0.35), 4, 9)
+			MeshKit.ball(b, _at(0.27, 0.03, 0.2), 0.11, COFFEE, Vector3(1.1, 0.5, 0.9), 4, 9)
 		"coffee_cup":
+			_plate(b, 0.42, DISH)
 			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.24, 0), Vector2(0.31, 0.03), Vector2(0.3, 0.045), Vector2(0, 0.03)]), PLATE, 16)
-			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0.03), Vector2(0.13, 0.03), Vector2(0.15, 0.05), Vector2(0.19, 0.24), Vector2(0.2, 0.27),
-				Vector2(0.18, 0.27), Vector2(0, 0.25)]), Color("#fbf8f2"), 14)
-			_layer(b, 0.235, 0.175, 0.02, COFFEE)
-			MeshKit.ring(b, _turn(Vector3(PI * 0.5, 0, 0), 0.22, 0.16, 0), 0.06, 0.022, Color("#fbf8f2"), 12, 5)
+				Vector2(0.15, 0.03), Vector2(0.17, 0.06), Vector2(0.255, 0.26), Vector2(0.27, 0.33),
+				Vector2(0.245, 0.34), Vector2(0.23, 0.3)]), Color("#fffaf2"), 18)
+			_layer(b, 0.27, 0.24, 0.035, COFFEE, 16)
+			MeshKit.ball(b, _at(0, 0.305, 0.01), 0.1, Color("#e8c79a"), Vector3(1.2, 0.12, 0.9), 3, 9)
+			MeshKit.ring(b, _turn(Vector3(PI * 0.5, 0, 0), 0.3, 0.2, 0), 0.085, 0.032, Color("#fffaf2"), 12, 5)
 		"coffee_pot":
 			MeshKit.lathe(b, Transform3D.IDENTITY, PackedVector2Array([
-				Vector2(0, 0), Vector2(0.19, 0), Vector2(0.23, 0.05), Vector2(0.24, 0.17), Vector2(0.19, 0.29),
-				Vector2(0.12, 0.35), Vector2(0.1, 0.37), Vector2(0, 0.38)]), Color("#b07a4a"), 14)
-			MeshKit.ball(b, _at(0, 0.4, 0), 0.045, COFFEE, Vector3.ONE, 4, 8)
-			MeshKit.lathe(b, _turn(Vector3(0, 0, -0.9), 0.18, 0.13, 0), PackedVector2Array([
-				Vector2(0.05, 0), Vector2(0.035, 0.1), Vector2(0.02, 0.2)]), Color("#b07a4a"), 8)
-			MeshKit.ring(b, _turn(Vector3(PI * 0.5, 0, 0), -0.25, 0.19, 0), 0.08, 0.025, COFFEE, 12, 5)
+				Vector2(0.24, 0), Vector2(0.29, 0.04), Vector2(0.28, 0.16), Vector2(0.19, 0.31),
+				Vector2(0.17, 0.36), Vector2(0.21, 0.375), Vector2(0.19, 0.41), Vector2(0, 0.44)]), Color("#d2603a"), 16)
+			MeshKit.ring(b, _at(0, 0.13, 0), 0.284, 0.022, Color("#ffd98a"), 18, 5)
+			MeshKit.ball(b, _at(0, 0.455, 0), 0.042, COFFEE, Vector3.ONE, 4, 8)
+			MeshKit.lathe(b, _turn(Vector3(0, 0, -0.75), 0.21, 0.16, 0), PackedVector2Array([
+				Vector2(0.075, 0), Vector2(0.05, 0.12), Vector2(0.045, 0.25), Vector2(0.0, 0.24)]), Color("#d2603a"), 9)
+			MeshKit.ring(b, _turn(Vector3(PI * 0.5, 0, 0), -0.29, 0.22, 0), 0.105, 0.035, COFFEE, 12, 5)
 		_:
 			MeshKit.ball(b, _at(0, 0.18, 0), 0.2, base, Vector3.ONE, 6, 12)
 
@@ -276,19 +347,25 @@ static func crate(style: Dictionary) -> Array[ArrayMesh]:
 	var wood: Color = style.get("crate", Color("#b07a4a"))
 	var dark: Color = style.get("crate_dark", Color("#7a4f2c"))
 	var b: MeshKit.Builder = MeshKit.Builder.new()
-	MeshKit.rounded_box(b, _at(0, 0.185, 0), Vector3(0.76, 0.37, 0.62), 0.06, wood, 2)
-	for y: float in [0.09, 0.27]:
-		MeshKit.rounded_box(b, _at(0, y, 0), Vector3(0.8, 0.065, 0.66), 0.025, dark, 1)
+	MeshKit.rounded_box(b, _at(0, 0.14, 0.03), Vector3(0.7, 0.28, 0.48), 0.02, dark.darkened(0.35), 1)
+	for y: float in [0.055, 0.15, 0.245]:
+		MeshKit.rounded_box(b, _at(0, y, 0.03), Vector3(0.76, 0.076, 0.54), 0.022, wood if y != 0.15 else wood.lightened(0.06), 1)
 	for sx: float in [-1.0, 1.0]:
-		MeshKit.rounded_box(b, _turn(Vector3(0, 0, 0.5 * sx), 0, 0.18, 0.32), Vector3(0.06, 0.42, 0.02), 0.01, dark, 1)
+		MeshKit.rounded_box(b, _at(0.35 * sx, 0.145, 0.3), Vector3(0.1, 0.29, 0.05), 0.018, dark, 1)
 	if bool(style.get("woven", false)):
-		for i: int in 5:
-			MeshKit.rounded_box(b, _at(-0.3 + 0.15 * float(i), 0.18, 0.32), Vector3(0.04, 0.28, 0.02), 0.01, dark.lightened(0.15), 1)
+		for i: int in 4:
+			MeshKit.rounded_box(b, _at(-0.225 + 0.15 * float(i), 0.145, 0.3), Vector3(0.045, 0.27, 0.03), 0.012, dark.lightened(0.15), 1)
+	MeshKit.chamfer_cylinder(b, _turn(Vector3(PI * 0.5, 0, 0), 0, 0.15, 0.3), 0.105, 0.035, 0.012, Color("#ffd76b"), 14)
+	MeshKit.rounded_box(b, _turn(Vector3(0, 0, PI * 0.25), 0, 0.15, 0.335), Vector3(0.08, 0.08, 0.02), 0.008, dark, 1)
 	b.ambient_occlusion()
+	b.drop_undersides()
 	var body: ArrayMesh = b.commit()
 	var l: MeshKit.Builder = MeshKit.Builder.new()
-	MeshKit.rounded_box(l, _at(0, 0.03, 0.33), Vector3(0.82, 0.06, 0.7), 0.03, wood.lightened(0.05), 2)
-	MeshKit.rounded_box(l, _at(0, 0.065, 0.33), Vector3(0.6, 0.03, 0.08), 0.012, dark, 1)
+	for i: int in 3:
+		MeshKit.rounded_box(l, _at(0, 0.03, 0.115 + 0.19 * float(i)), Vector3(0.82, 0.06, 0.2), 0.024, wood.lightened(0.1 if i != 1 else 0.16), 1)
+	for sx: float in [-1.0, 1.0]:
+		MeshKit.rounded_box(l, _at(0.27 * sx, 0.06, 0.3), Vector3(0.08, 0.035, 0.54), 0.014, dark, 1)
+	MeshKit.rounded_box(l, _at(0, 0.075, 0.5), Vector3(0.24, 0.04, 0.07), 0.018, dark, 1)
 	var lid: ArrayMesh = l.commit()
 	var out: Array[ArrayMesh] = [body, lid]
 	_cache[key] = out
