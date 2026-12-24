@@ -3,13 +3,17 @@ extends Control
 ## Base main scene: home, level grid, settings, game host, results, sheets and back handling.
 ## Each app extends this and overrides the hooks in the first block.
 
-const TOP_SAFE: int = 90
+## Clear space when the phone reports nothing: a status strip on top, and at the bottom the strip where
+## Android takes swipes, which it does not report while the app is full screen.
+const EDGE_TOP: int = Tokens.SPACE[4]
+const EDGE_GESTURE: int = Tokens.SPACE[4]
 const LEVEL_COLUMNS: int = 4
 const LEVEL_TILE: int = 210
 const LICENCES_H: int = 720
 
 var _bg: ColorRect
 var _root: MarginContainer
+var _margins: Vector4i = Vector4i.ZERO
 var _overlay: Control
 var _screen: String = ""
 var _level: int = 0
@@ -82,11 +86,42 @@ func _ready() -> void:
 	add_child(_bg)
 	_root = MarginContainer.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "bottom"]:
-		_root.add_theme_constant_override("margin_" + side, Ui.PAD)
-	_root.add_theme_constant_override("margin_top", TOP_SAFE)
 	add_child(_root)
+	fit_safe_area()
+	resized.connect(fit_safe_area)
 	show_title()
+
+
+## Cutouts and bars on each side in canvas px, as left, top, right, bottom. window and safe are in
+## window px; an empty safe area, as on desktop and headless, means none.
+static func insets(window: Vector2, canvas: Vector2, safe: Rect2) -> Vector4:
+	if window.x <= 0.0 or window.y <= 0.0 or not safe.has_area():
+		return Vector4.ZERO
+	var k: Vector2 = canvas / window
+	var far: Vector2 = window - safe.end
+	var most: Vector2 = canvas * 0.2
+	return Vector4(clampf(safe.position.x * k.x, 0.0, most.x), clampf(safe.position.y * k.y, 0.0, most.y),
+		clampf(far.x * k.x, 0.0, most.x), clampf(far.y * k.y, 0.0, most.y))
+
+
+## Screen margins for those insets: never less than the page padding.
+static func margins(inset: Vector4, touch: bool) -> Vector4i:
+	var gap: float = float(Tokens.SPACE[0])
+	return Vector4i(maxi(Ui.PAD, ceili(inset.x)), maxi(EDGE_TOP, ceili(inset.y + gap)),
+		maxi(Ui.PAD, ceili(inset.z)), maxi(EDGE_GESTURE if touch else Ui.PAD, ceili(inset.w + gap)))
+
+
+## Keeps every screen clear of the display cutout and the gesture bar.
+func fit_safe_area() -> void:
+	var touch: bool = OS.has_feature("mobile")
+	var found: Vector4 = Vector4.ZERO
+	if touch:
+		found = insets(Vector2(DisplayServer.window_get_size()), get_viewport_rect().size, Rect2(DisplayServer.get_display_safe_area()))
+	_margins = margins(found, touch)
+	_root.add_theme_constant_override("margin_left", _margins.x)
+	_root.add_theme_constant_override("margin_top", _margins.y)
+	_root.add_theme_constant_override("margin_right", _margins.z)
+	_root.add_theme_constant_override("margin_bottom", _margins.w)
 
 
 ## Re-reads settings and rebuilds the theme, for example after the theme setting changes.
@@ -99,6 +134,8 @@ func refresh_theme() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		go_back()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and _root != null:
+		fit_safe_area()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -378,15 +415,13 @@ func show_sheet(content: Control, title: String = "") -> Control:
 	col.add_child(head)
 	col.add_child(content)
 	var m: MarginContainer = Ui.margin(col, Ui.PAD)
-	m.add_theme_constant_override("margin_bottom", Ui.PAD * 2)
+	m.add_theme_constant_override("margin_bottom", maxi(Ui.PAD * 2, _margins.w + Ui.PAD / 2))
 	panel.add_child(m)
 	shade.add_child(panel)
 	add_child(shade)
 	_overlay = shade
-	if Tokens.reduce_motion:
-		return shade
 	shade.modulate.a = 0.0
-	create_tween().tween_property(shade, "modulate:a", 1.0, Tokens.dur("base")).set_ease(Tween.EASE_OUT)
+	shade.create_tween().tween_property(shade, "modulate:a", 1.0, Tokens.fade("base")).set_ease(Tween.EASE_OUT)
 	return shade
 
 

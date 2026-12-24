@@ -6,6 +6,9 @@ const BUTTON_H: int = Tokens.TARGET
 const RADIUS: int = Tokens.RADIUS_CARD
 const GAP: int = 24
 const PAD: int = 40
+## Depth of the lip under a play-screen button, and how far it sinks when pressed.
+const LIP: int = 12
+const SINK: int = 8
 
 
 static func col(role: String) -> Color:
@@ -34,6 +37,16 @@ static func theme() -> Theme:
 	_button_styles(t, "SecondaryButton", col("surface_alt"), col("ink"))
 	t.set_type_variation("SuccessButton", "Button")
 	_button_styles(t, "SuccessButton", col("success"), col("on_success"))
+	# Buttons of the play screen have a lip along the bottom that goes down when pressed.
+	t.set_type_variation("PlayButton", "Button")
+	_button_styles(t, "PlayButton", col("surface_alt"), col("ink"), LIP)
+	t.set_type_variation("ServeButton", "Button")
+	_button_styles(t, "ServeButton", col("success"), col("on_success"), LIP)
+	var strong: FontVariation = FontVariation.new()
+	strong.base_font = t.default_font
+	strong.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 560}
+	t.set_type_variation("StrongLabel", "Label")
+	t.set_font("font", "StrongLabel", strong)
 	t.set_stylebox("panel", "PanelContainer", box(col("surface")))
 	t.set_stylebox("grabber", "VScrollBar", box(col("primary"), 12))
 	t.set_stylebox("grabber_highlight", "VScrollBar", box(col("primary"), 12))
@@ -41,12 +54,18 @@ static func theme() -> Theme:
 	return t
 
 
-static func _button_styles(t: Theme, type: String, bg: Color, fg: Color) -> void:
+static func _button_styles(t: Theme, type: String, bg: Color, fg: Color, lip: int = 0) -> void:
 	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb: StyleBoxFlat = box(bg, Tokens.RADIUS_CARD)
+		if lip > 0 and state != "focus":
+			sb.border_color = bg.darkened(0.24)
+			sb.border_width_bottom = lip
 		match state:
 			"pressed":
-				sb.bg_color = bg.darkened(0.15)
+				sb.bg_color = bg.darkened(0.15 if lip == 0 else 0.06)
+				if lip > 0:
+					sb.border_width_bottom = lip - SINK
+					sb.expand_margin_top = -float(SINK)
 			"hover":
 				sb.bg_color = bg.lightened(0.06)
 			"disabled":
@@ -73,6 +92,11 @@ static func box(color: Color, radius: int = RADIUS) -> StyleBoxFlat:
 	sb.content_margin_bottom = PAD * 0.4
 	sb.anti_aliasing = true
 	return sb
+
+
+## Height of one line of text in a type role, in canvas px.
+static func line_h(role: String) -> float:
+	return (load("res://kit/Fredoka.ttf") as Font).get_height(fs(role))
 
 
 ## kind: "" for primary, "SecondaryButton" or "SuccessButton".

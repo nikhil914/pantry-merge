@@ -23,6 +23,17 @@ func _check(palette: Dictionary, label: String) -> void:
 	assert_gte(Tokens.contrast(palette["ink"], palette["surface_alt"]), 4.5, label + " ink on surface_alt")
 
 
+func test_status_colours_read_on_buttons_too() -> void:
+	for palette: Dictionary in [Tokens.LIGHT, Tokens.DARK]:
+		for bg: String in ["bg", "surface", "surface_alt"]:
+			for role: String in ["danger", "warn"]:
+				var c: float = Tokens.contrast(palette[role], palette[bg])
+				assert_gte(c, 4.5, "%s text on %s: %.2f" % [role, bg, c])
+			for role: String in ["success", "gold", "primary"]:
+				var c2: float = Tokens.contrast(palette[role], palette[bg])
+				assert_gte(c2, 3.0, "%s shape on %s: %.2f" % [role, bg, c2])
+
+
 func test_light_palette_contrast() -> void:
 	_check(Tokens.LIGHT, "light")
 
@@ -50,10 +61,12 @@ func test_text_scale_grows_fonts() -> void:
 	assert_gt(Tokens.font("body"), base)
 
 
-func test_reduce_motion_shortens() -> void:
+func test_reduce_motion_fades_and_never_speeds_up() -> void:
 	var base: float = Tokens.dur("base")
+	assert_eq(Tokens.fade("base"), base)
 	Tokens.reduce_motion = true
-	assert_almost_eq(Tokens.dur("base"), base * 0.5, 0.001)
+	assert_eq(Tokens.dur("base"), base, "movement is skipped, not made faster")
+	assert_eq(Tokens.fade("slow"), Tokens.FADE)
 
 
 func test_touch_target_is_48dp() -> void:

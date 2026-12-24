@@ -70,12 +70,15 @@ func _ready() -> void:
 	_board.acted.connect(_on_acted)
 	add_child(_board)
 	_line_box = Ui.panel(Ui.col("surface"), Tokens.RADIUS_CARD)
-	_line_box.custom_minimum_size = Vector2(0, 150)
+	# Room for two lines from the start, so a longer message never moves the board.
+	_line_box.custom_minimum_size = Vector2(0, ceilf(Ui.line_h("body") * 2.0) + Ui.PAD * 0.8 + 6.0)
 	var lv: VBoxContainer = Ui.vbox(2)
 	lv.alignment = BoxContainer.ALIGNMENT_CENTER
 	_line = Ui.label("", Ui.fs("body"), Ui.col("ink"))
 	_line.accessibility_live = DisplayServer.LIVE_POLITE
 	_line_sub = Ui.label("", Ui.fs("label"), Ui.col("muted"))
+	_line.max_lines_visible = 2
+	_line_sub.max_lines_visible = 1
 	lv.add_child(_line)
 	lv.add_child(_line_sub)
 	_line_box.add_child(lv)
@@ -192,7 +195,10 @@ func _say(text: String, sub: String) -> void:
 	_line.text = text
 	_line.add_theme_color_override("font_color", Ui.col("ink"))
 	_line_sub.text = sub
-	_line_sub.visible = sub != ""
+	# The box holds two lines: a long message takes both.
+	var room: float = size.x - Ui.PAD * 1.5
+	var wide: float = _line.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.fs("body")).x
+	_line_sub.visible = sub != "" and (room <= 0.0 or wide <= room)
 
 
 ## Serves order i when the board holds its items; otherwise says what is missing.
@@ -277,7 +283,7 @@ func _stamp(i: int) -> void:
 		l.scale = Vector2(1.5, 1.5)
 		tw.tween_property(l, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_interval(0.45)
-	tw.tween_property(l, "modulate:a", 0.0, Tokens.dur("base"))
+	tw.tween_property(l, "modulate:a", 0.0, Tokens.fade("base"))
 	tw.tween_callback(l.queue_free)
 
 
