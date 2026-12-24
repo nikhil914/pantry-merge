@@ -142,7 +142,8 @@ func _on_acted(kind: String, cell: Vector2i) -> void:
 	match kind:
 		"spawn":
 			_say(Strings.SPAWNED % Describe.item_name(game.bal, b.chain_at(cell), b.tier_at(cell)), Describe.next_line(game.bal, b.chain_at(cell), b.tier_at(cell)))
-			book.add(b.chain_at(cell), b.tier_at(cell))
+			if book.add(b.chain_at(cell), b.tier_at(cell)):
+				_board.celebrate(cell)
 			_mark_tip(Tips.CRATE)
 			_notes(meta.on_spawn(DayKey.today(), game.level, book.count()))
 		"merge":
@@ -150,7 +151,8 @@ func _on_acted(kind: String, cell: Vector2i) -> void:
 			var t: int = b.tier_at(cell)
 			var made: String = Describe.item_name(game.bal, ch, t)
 			_say(Strings.MERGED % made, Describe.item_line(game.bal, ch, t).split(" · ")[1] + " · " + Describe.next_line(game.bal, ch, t))
-			book.add(ch, t)
+			if book.add(ch, t):
+				_board.celebrate(cell)
 			_mark_tip(Tips.MERGE)
 			_notes(meta.on_merge(DayKey.today(), ch, t, game.level, book.count()))
 		"move", "swap":
@@ -244,7 +246,7 @@ func _float_coins(i: int, paid: int) -> void:
 	l.top_level = true
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
-	var start: Vector2 = _cards[i].get_global_rect().get_center() - Vector2(60, 40)
+	var start: Vector2 = _cards[i].get_global_rect().get_center() - Vector2(60, 150)
 	l.global_position = start
 	l.size = Vector2(120, 80)
 	var tw: Tween = create_tween().set_parallel()
@@ -382,25 +384,24 @@ func _refresh() -> void:
 	_board.redraw()
 
 
+## Fills the tickets. Cards stay and are only drawn again when what they show has changed.
 func _rebuild_orders() -> void:
-	var had_focus: int = -1
-	for i: int in _cards.size():
-		if _cards[i].has_focus():
-			had_focus = i
-	Ui.clear(_orders)
-	_cards.clear()
+	var first: bool = _cards.is_empty()
 	for i: int in game.orders.size():
-		var card: OrderCard = OrderCard.new()
-		card.game = game
-		card.index = i
+		if i >= _cards.size():
+			var fresh_card: OrderCard = OrderCard.new()
+			fresh_card.game = game
+			fresh_card.index = i
+			fresh_card.pressed.connect(serve.bind(i))
+			_orders.add_child(fresh_card)
+			_cards.append(fresh_card)
+		var card: OrderCard = _cards[i]
+		var was_ready: bool = card.ready_to_serve and card.order == game.orders[i]
 		card.order = game.orders[i]
-		var idx: int = i
-		card.pressed.connect(func() -> void: serve(idx))
-		card.build()
-		_orders.add_child(card)
-		_cards.append(card)
-	if had_focus >= 0 and had_focus < _cards.size():
-		_cards[had_focus].grab_focus.call_deferred()
+		if not card.is_current():
+			card.build()
+			if card.ready_to_serve and not was_ready and not first:
+				card.invite()
 
 
 func _save() -> void:

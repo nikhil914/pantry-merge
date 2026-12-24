@@ -16,11 +16,14 @@ var trauma: float = 0.0
 var shake_level: int = 2
 var reduce_motion: bool = false
 var _stop: float = 0.0
+var _spot: float = 0.0
+var _spot_full: float = 1.0
 
 
 ## Advances by real seconds and returns the effect seconds that passed (0 during a hit stop).
 func advance(real_delta: float) -> float:
 	trauma = maxf(0.0, trauma - DECAY * real_delta)
+	_spot = maxf(0.0, _spot - real_delta)
 	if _stop > 0.0:
 		_stop -= real_delta
 		if _stop >= 0.0:
@@ -59,3 +62,36 @@ func shake() -> Vector3:
 	var ny: float = sin(t * 1.3 + 4.1) * 0.6 + sin(t * 2.9 + 0.3) * 0.4
 	var nr: float = sin(t * 0.9 + 2.2) * 0.6 + sin(t * 2.1 + 5.0) * 0.4
 	return Vector3(nx * MAX_OFFSET, ny * MAX_OFFSET, nr * MAX_ROLL) * amount
+
+
+## Holds a spotlight on something new for a moment.
+func celebrate(seconds: float) -> void:
+	if reduce_motion:
+		return
+	_spot = seconds
+	_spot_full = maxf(0.01, seconds)
+
+
+## Spotlight strength now: rises fast, stays, then fades. 0 when there is none.
+func spotlight() -> float:
+	if _spot <= 0.0:
+		return 0.0
+	var k: float = 1.0 - _spot / _spot_full
+	return clampf(minf(k / 0.15, (1.0 - k) / 0.4), 0.0, 1.0)
+
+
+# Motion curves, all from k = 0 to 1
+
+## Height of a thrown item: a parabola that peaks at 1 halfway.
+static func hop(k: float) -> float:
+	return 4.0 * k * (1.0 - k)
+
+
+## Grows from 0 past 1, dips and settles on 1.
+static func pop(k: float) -> float:
+	return 1.0 - (1.0 - k) * exp(-3.2 * k) * cos(k * PI * 2.2)
+
+
+## Height of something squashed by landing or by a tap: dips by depth, springs a little over, settles on 1.
+static func squash(k: float, depth: float) -> float:
+	return 1.0 - depth * sin(k * PI * 1.5) * (1.0 - k) * 1.5

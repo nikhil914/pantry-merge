@@ -15,6 +15,8 @@ var _coin_chip: PanelContainer
 var _energy: Button
 var _energy_count: Label
 var _energy_next: Label
+var _coin_tween: Tween
+var _xp_tween: Tween
 
 
 func _ready() -> void:
@@ -28,6 +30,7 @@ func _ready() -> void:
 	lv.add_child(_level)
 	_xp = ProgressBar.new()
 	_xp.show_percentage = false
+	_xp.step = 0.01
 	_xp.custom_minimum_size = Vector2(0, 18)
 	_xp.add_theme_stylebox_override("background", Ui.box(Ui.col("surface_alt"), 9))
 	var fill: StyleBoxFlat = Ui.box(Ui.col("primary"), 9)
@@ -87,8 +90,7 @@ func _chip() -> PanelContainer:
 func refresh() -> void:
 	var now: float = Time.get_unix_time_from_system()
 	_level.text = Strings.LEVEL % game.level
-	_xp.max_value = game.xp_needed()
-	_xp.value = game.xp
+	_fill_xp()
 	_level_chip.accessibility_name = "%s, %s" % [_level.text, Strings.XP % [game.xp, game.xp_needed()]]
 	_coins.text = Strings.COINS % game.coins
 	_coin_chip.accessibility_name = Strings.COINS_NAME % game.coins
@@ -101,14 +103,32 @@ func refresh() -> void:
 	_energy.accessibility_name = Strings.ENERGY_NAME % [game.energy, game.bal.energy_max] + ("" if full else ", " + _energy_next.text)
 
 
-## Small bounce on the coin chip after earning coins.
+## Slides the bar up to the new XP. A new level or reduce motion sets it at once.
+func _fill_xp() -> void:
+	var need: float = float(game.xp_needed())
+	var at_once: bool = Tokens.reduce_motion or not is_equal_approx(_xp.max_value, need) or float(game.xp) < _xp.value
+	if at_once:
+		if _xp_tween != null:
+			_xp_tween.kill()
+		_xp.max_value = need
+		_xp.value = game.xp
+	elif float(game.xp) > _xp.value and (_xp_tween == null or not _xp_tween.is_running()):
+		_xp_tween = create_tween()
+		_xp_tween.tween_property(_xp, "value", float(game.xp), Tokens.dur("slow")).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+## Small bounce on the coin chip, timed for when the coins fly in.
 func bump_coins() -> void:
 	if Tokens.reduce_motion:
 		return
+	if _coin_tween != null:
+		_coin_tween.kill()
+	_coin_chip.scale = Vector2.ONE
 	_coin_chip.pivot_offset = _coin_chip.size * 0.5
-	var tw: Tween = create_tween()
-	tw.tween_property(_coin_chip, "scale", Vector2(1.08, 1.08), Tokens.dur("fast"))
-	tw.tween_property(_coin_chip, "scale", Vector2.ONE, Tokens.dur("base"))
+	_coin_tween = create_tween()
+	_coin_tween.tween_interval(Tokens.dur("slow"))
+	_coin_tween.tween_property(_coin_chip, "scale", Vector2(1.1, 1.1), Tokens.dur("fast")).set_ease(Tween.EASE_OUT)
+	_coin_tween.tween_property(_coin_chip, "scale", Vector2.ONE, Tokens.dur("base")).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func coins_center() -> Vector2:

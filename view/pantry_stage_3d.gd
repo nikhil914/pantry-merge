@@ -22,6 +22,8 @@ const MAX_ITEMS: int = 64
 ## Merges: share of the pop spent bringing the two items together.
 const IMPACT: float = 0.35
 const SHAPES: int = 5
+const GOLD: Color = Color("#ffc94d")
+const REFUSED: Color = Color("#d9622b")
 
 
 class Particle:
@@ -191,7 +193,7 @@ func _build_room() -> void:
 
 
 func _build_pools() -> void:
-	_shadows = _multi(MeshKit.blob_shadow_quad(), MAX_ITEMS + 8, _mat_soft, true)
+	_shadows = _multi(MeshKit.blob_shadow_quad(), MAX_ITEMS * 2, _mat_soft, true)
 	_pads = _multi(_frame_mesh(), MAX_ITEMS, _mat_glow, true)
 	var dot: MeshKit.Builder = MeshKit.Builder.new()
 	MeshKit.ball(dot, Transform3D.IDENTITY, 0.5, Color.WHITE, Vector3.ONE, 3, 6)
@@ -382,14 +384,25 @@ func _flat(b: MeshKit.Builder, lo: Vector3, hi: Vector3, c: Color) -> void:
 	b.quad(p0, p1, p2, p3)
 
 
-## Rounded square outline lying flat, one cell wide: rings round cells that take the held item.
+## Flat ring with round corners, one cell wide: marks cells that take the held item.
 func _frame_mesh() -> ArrayMesh:
 	var b: MeshKit.Builder = MeshKit.Builder.new()
-	var s: float = 0.86
-	var t: float = 0.07
-	for side: int in 4:
-		var basis: Basis = Basis(Vector3.UP, PI * 0.5 * float(side))
-		MeshKit.rounded_box(b, Transform3D(basis, basis * Vector3(0, 0.01, s * 0.5)), Vector3(s + t, 0.02, t), 0.01, Color.WHITE, 1)
+	var ring: Array[PackedVector2Array] = []
+	for half: float in [0.5, 0.41]:
+		var r: float = half - 0.33
+		var pts: PackedVector2Array = PackedVector2Array()
+		for corner: int in 4:
+			for i: int in 5:
+				var a: float = PI * 0.5 * (float(corner) + float(i) / 4.0)
+				var mid: Vector2 = Vector2(0.33, 0.33).rotated(PI * 0.5 * float(corner))
+				pts.append(mid + Vector2(cos(a), sin(a)) * r)
+		ring.append(pts)
+	for pts: PackedVector2Array in ring:
+		for p: Vector2 in pts:
+			b.vertex(Vector3(p.x, 0.0, p.y), Vector3.UP, Color.WHITE)
+	var n: int = ring[0].size()
+	for i: int in n:
+		b.quad(i, (i + 1) % n, n + (i + 1) % n, n + i)
 	return b.commit()
 
 
@@ -522,6 +535,8 @@ func cell_center(c: Vector2i) -> Vector2:
 
 func on_merge(c: Vector2i, from_pos: Vector2) -> void:
 	if Tokens.reduce_motion:
+		flash(c)
+		_dirty = true
 		return
 	var a: Anim = Anim.new()
 	a.from = PantryStage.center_of(c)
@@ -536,6 +551,13 @@ func on_merge(c: Vector2i, from_pos: Vector2) -> void:
 func on_spawn(c: Vector2i) -> void:
 	super(c)
 	_dirty = true
+
+
+## A little flour where a thrown item touches down.
+func on_land(c: Vector2i) -> void:
+	if float(_params["particles"]) < Graphics.DUST_FROM:
+		return
+	_scatter(PantryStage.center_of(c), "Grain", Color.WHITE, 8, 0.04)
 
 
 func refresh() -> void:
@@ -559,50 +581,53 @@ func burst(at: Vector2, chain: int, n: int) -> void:
 	if Tokens.reduce_motion:
 		return
 	var kind: String = "gold" if chain < 0 else game.bal.chains[chain].title
+	_scatter(at, kind, Color("#f2c14e") if chain < 0 else game.bal.chains[chain].colour, n, 0.25)
+
+
+func _scatter(at: Vector2, kind: String, col: Color, n: int, height: float) -> void:
 	var count: int = maxi(2, int(round(float(n) * float(_params["particles"]))))
-	var base: Vector3 = world(at, floor_at(at.y) + 0.25)
-	var col: Color = Color("#f2c14e") if chain < 0 else game.bal.chains[chain].colour
+	var base: Vector3 = world(at, floor_at(at.y) + height)
 	for i: int in count:
 		var p: Particle = _free_particle()
-		var ang: float = TAU * (float(i) + randf() * 0.6) / float(count)
+		var ang: float = TAU * (float(i) + _rng.randf() * 0.6) / float(count)
 		var out: Vector3 = Vector3(cos(ang), 0.0, sin(ang))
 		p.pos = base + out * 0.1
-		p.max_life = randf_range(0.45, 0.8)
+		p.max_life = _rng.randf_range(0.45, 0.8)
 		p.life = p.max_life
 		p.grow = 0.0
 		match kind:
 			"Grain":
-				p.vel = out * randf_range(0.6, 1.2) + Vector3(0, randf_range(0.8, 1.4), 0)
+				p.vel = out * _rng.randf_range(0.6, 1.2) + Vector3(0, _rng.randf_range(0.8, 1.4), 0)
 				p.gravity = -1.2
 				p.color = Color("#fff8ea") if i % 2 == 0 else Color("#f3e2c4")
-				p.size = randf_range(0.07, 0.12)
+				p.size = _rng.randf_range(0.07, 0.12)
 				p.grow = 0.25
 			"Berry":
-				p.vel = out * randf_range(1.0, 1.8) + Vector3(0, randf_range(1.6, 2.4), 0)
+				p.vel = out * _rng.randf_range(1.0, 1.8) + Vector3(0, _rng.randf_range(1.6, 2.4), 0)
 				p.gravity = -7.0
 				p.color = col if i % 3 != 0 else Color(FoodMeshes.JAM, 1.0)
-				p.size = randf_range(0.05, 0.08)
+				p.size = _rng.randf_range(0.05, 0.08)
 			"Dairy":
-				p.vel = out * randf_range(0.9, 1.6) + Vector3(0, randf_range(1.6, 2.2), 0)
+				p.vel = out * _rng.randf_range(0.9, 1.6) + Vector3(0, _rng.randf_range(1.6, 2.2), 0)
 				p.gravity = -7.0
 				p.color = Color("#f7fbff") if i % 2 == 0 else Color("#cfe3f2")
-				p.size = randf_range(0.05, 0.08)
+				p.size = _rng.randf_range(0.05, 0.08)
 			"Leaf":
-				p.vel = out * randf_range(0.7, 1.3) + Vector3(0, randf_range(1.0, 1.6), 0)
+				p.vel = out * _rng.randf_range(0.7, 1.3) + Vector3(0, _rng.randf_range(1.0, 1.6), 0)
 				p.gravity = -2.5
 				p.color = FoodMeshes.GREEN if i % 2 == 0 else FoodMeshes.DARK_GREEN
-				p.size = randf_range(0.06, 0.09)
+				p.size = _rng.randf_range(0.06, 0.09)
 			"Bean":
-				p.vel = out * randf_range(0.2, 0.5) + Vector3(0, randf_range(0.6, 1.0), 0)
+				p.vel = out * _rng.randf_range(0.2, 0.5) + Vector3(0, _rng.randf_range(0.6, 1.0), 0)
 				p.gravity = 0.4
 				p.color = Color(0.92, 0.9, 0.88, 0.85)
-				p.size = randf_range(0.08, 0.12)
+				p.size = _rng.randf_range(0.08, 0.12)
 				p.grow = 0.35
 			_:
-				p.vel = out * randf_range(0.8, 1.6) + Vector3(0, randf_range(1.2, 2.0), 0)
+				p.vel = out * _rng.randf_range(0.8, 1.6) + Vector3(0, _rng.randf_range(1.2, 2.0), 0)
 				p.gravity = -5.0
 				p.color = col if i % 2 == 0 else Color("#fff3dc")
-				p.size = randf_range(0.05, 0.08)
+				p.size = _rng.randf_range(0.05, 0.08)
 	_dirty = true
 
 
@@ -644,8 +669,9 @@ func _impact(c: Vector2i) -> void:
 		return
 	var t: int = b.tier_at(c)
 	burst(PantryStage.center_of(c), b.chain_at(c), 10 + 2 * t)
+	if bool(_params["stop"]):
+		fx.hit_stop(0.025 + 0.012 * float(t))
 	if t >= 3:
-		fx.hit_stop(0.04 + 0.012 * float(t))
 		fx.add_trauma(0.22 + 0.08 * float(t - 3))
 
 
@@ -709,6 +735,10 @@ func _sync() -> void:
 	_cam.h_offset = shake.x
 	_cam.v_offset = shake.y
 	_cam.rotation = Vector3(-deg_to_rad(PITCH), 0, deg_to_rad(shake.z))
+	var takes: Array[Vector2i] = merge_targets()
+	var hover: Vector2i = hover_cell()
+	var pulse: float = target_pulse()
+	shadow_n = _glows(shadow_n, takes, hover, pulse)
 	var drag_from: Vector2i = board.press if board.dragging else NO_CELL
 	for y: int in b.h:
 		for x: int in b.w:
@@ -728,9 +758,13 @@ func _sync() -> void:
 			var s: float = float(pose["scale"])
 			var sq: float = float(pose["squash"])
 			var tier: int = b.tier_at(c)
+			if c == spot_cell:
+				s *= 1.0 + 0.14 * fx.spotlight()
 			if c == board.held:
 				lift += 0.06
 				s *= 1.08
+			elif not Tokens.reduce_motion and takes.has(c):
+				s *= 1.0 + 0.05 * pulse + (0.08 * snap_k if c == hover else 0.0)
 			elif c == board.press and not board.dragging:
 				sq *= 0.92
 			var floor_h: float = floor_at(p.y)
@@ -749,21 +783,27 @@ func _sync() -> void:
 					shadow_n = _add_shadow(shadow_n, world(PantryStage.center_of(c), floor_h), 0.8, 0.0)
 					continue
 				var kp: float = clampf((k - (IMPACT if a.merge_from.x > -50.0 else 0.0)) / (1.0 - (IMPACT if a.merge_from.x > -50.0 else 0.0)), 0.0, 1.0)
-				s = lerpf(0.55, 1.0, _back_out(kp))
+				s = lerpf(0.55, 1.0, EffectsClock.pop(kp))
+				sq = 1.0 + 0.16 * float(_params["squash"]) * sin(kp * TAU) * (1.0 - kp)
 			var at: Vector3 = world(p, floor_h + lift)
 			_put_item(ch, tier, at, Vector3(s / sqrt(sq), s * sq, s / sqrt(sq)), true)
 			shadow_n = _add_shadow(shadow_n, world(p, floor_h), 0.8 * s, lift)
 	if board.dragging and b.is_item(board.press):
-		var dp: Vector2 = lifted_point(board.drag_pos)
+		var dp: Vector2 = drag_point()
 		var fh: float = floor_at(dp.y)
-		_put_item(b.chain_at(board.press), b.tier_at(board.press), world(dp, fh + LIFT_DRAG), Vector3.ONE * 1.15, true)
-		shadow_n = _add_shadow(shadow_n, world(dp, fh), 0.85, LIFT_DRAG)
+		var up: float = LIFT_DRAG * lift_k
+		_put_item(b.chain_at(board.press), b.tier_at(board.press), world(dp, fh + up), Vector3.ONE * lerpf(1.0, 1.15, lift_k), true)
+		# The sun stands to the left, so the shadow slides right and back as the item rises.
+		shadow_n = _add_shadow(shadow_n, world(dp + Vector2(0.18, -0.06) * lift_k, fh), 1.15, up * 0.5)
 	for g: Ghost in ghosts:
 		var k2: float = clampf(g.t / g.dur, 0.0, 1.0)
 		var end: Vector2 = Vector2((float(maxi(g.slot, 0)) + 0.5) / 3.0 * float(b.w), -1.2)
-		var gp: Vector2 = g.pos.lerp(end, k2 * k2)
-		var gy: float = floor_at(g.pos.y) + 1.8 * sin(PI * 0.5 * k2) + 0.2 * sin(PI * k2)
-		_put_item(g.chain, g.tier, world(gp, gy), Vector3.ONE * lerpf(1.0, 0.35, k2), false)
+		# A pop on the spot first, then off to the ticket.
+		var ready_k: float = minf(1.0, k2 / 0.3)
+		var fly: float = clampf((k2 - 0.25) / 0.75, 0.0, 1.0)
+		var gp: Vector2 = g.pos.lerp(end, fly * fly)
+		var gy: float = floor_at(g.pos.y) + 0.15 * sin(PI * ready_k) + 1.8 * sin(PI * 0.5 * fly) + 0.2 * sin(PI * fly)
+		_put_item(g.chain, g.tier, world(gp, gy), Vector3.ONE * (lerpf(1.0, 0.35, fly) + 0.2 * sin(PI * ready_k)), false)
 	shade.visible_instance_count = shadow_n
 	_end()
 	_sync_pads()
@@ -771,10 +811,32 @@ func _sync() -> void:
 	_overlay.queue_redraw()
 
 
-static func _back_out(k: float) -> float:
-	var c1: float = 1.70158
-	var c3: float = c1 + 1.0
-	return 1.0 + c3 * pow(k - 1.0, 3.0) + c1 * pow(k - 1.0, 2.0)
+## Soft light on cells, drawn under the shadows: matches for the held item, the crate when it has
+## something to give, a new item's spotlight, and the fades of reduce motion.
+func _glows(n: int, takes: Array[Vector2i], hover: Vector2i, pulse: float) -> int:
+	var hl: Color = palette.get("highlight", Collection.HIGHLIGHT)
+	for c: Vector2i in takes:
+		n = _add_glow(n, c, Color(hl, (0.95 if c == hover else 0.6) * pulse), 1.55 if c == hover else 1.35)
+	var crate_cell: Vector2i = game.bal.crate_cell
+	if crate_refused > 0.0:
+		n = _add_glow(n, crate_cell, Color(REFUSED, 0.9 * crate_refused / REFUSE_TIME), 1.7)
+	elif crate_ready():
+		n = _add_glow(n, crate_cell, Color(GOLD, 0.8 if not crate_idle() else 0.7 + 0.2 * sin(clock * TAU / 2.4)), 1.7)
+	var spot: float = fx.spotlight()
+	if spot > 0.0 and spot_cell.x >= 0:
+		n = _add_glow(n, spot_cell, Color(GOLD, spot), 2.3)
+	for c: Vector2i in fades:
+		n = _add_glow(n, c, Color(GOLD, fade_k(c)), 1.5)
+	return n
+
+
+func _add_glow(n: int, c: Vector2i, col: Color, width: float) -> int:
+	var shade: MultiMesh = _shadows.multimesh
+	if n >= shade.instance_count:
+		return n
+	shade.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(width, 1.0, width)), world(PantryStage.center_of(c), floor_y(c.y) + 0.028)))
+	shade.set_instance_color(n, col)
+	return n + 1
 
 
 func _shadow_xf(at: Vector3, width: float, height: float) -> Transform3D:
@@ -798,8 +860,10 @@ func _place_crate(c: Vector2i) -> void:
 	_crate.transform = Transform3D(Basis.from_scale(Vector3(1.0 / sqrt(sq), sq, 1.0 / sqrt(sq))), at)
 	var open: float = 0.0
 	if crate_squash > 0.0:
-		open = sin(PI * crate_squash / Tokens.dur("base"))
-	_lid.rotation = Vector3(-0.9 * open, 0, 0)
+		# Flies open, falls shut and bounces once.
+		var k: float = 1.0 - crate_squash / Tokens.dur("slow")
+		open = sin(PI * minf(1.0, k / 0.62)) + 0.18 * sin(PI * clampf((k - 0.62) / 0.38, 0.0, 1.0))
+	_lid.rotation = Vector3(-0.95 * open, 0, 0)
 	_crate.material_override = _mat_dim if game.energy <= 0 else _mat
 	_lid.material_override = _crate.material_override
 
@@ -808,13 +872,13 @@ func _sync_pads() -> void:
 	var mm: MultiMesh = _pads.multimesh
 	var n: int = 0
 	var hl: Color = palette.get("highlight", Collection.HIGHLIGHT)
-	var pulse: float = 0.75 if Tokens.reduce_motion else 0.6 + 0.3 * sin(clock * 6.0)
+	var pulse: float = target_pulse()
 	for c: Vector2i in merge_targets():
 		n = _pad(mm, n, c, Color(hl, pulse), 1.0)
 	var hover: Vector2i = hover_cell()
 	if hover.x >= 0 and hover != board.press:
 		var ok: bool = game.board.can_merge(board.press, hover)
-		n = _pad(mm, n, hover, Color(hl if ok else palette.get("focus", Tokens.INK), 0.9), 1.04)
+		n = _pad(mm, n, hover, Color(hl if ok else palette.get("focus", Tokens.INK), 1.0 if ok else 0.55), 1.0 + (0.12 * snap_k if ok else 0.0))
 	if board.held.x >= 0 and not board.dragging:
 		n = _pad(mm, n, board.held, Color(Ui.col("primary"), 1.0), 1.0)
 	if board.keyboard_active and board.has_focus():
@@ -828,7 +892,7 @@ func _sync_pads() -> void:
 func _pad(mm: MultiMesh, n: int, c: Vector2i, col: Color, s: float) -> int:
 	if n >= mm.instance_count:
 		return n
-	var at: Vector3 = world(PantryStage.center_of(c), floor_y(c.y) + 0.026)
+	var at: Vector3 = world(PantryStage.center_of(c), floor_y(c.y) + 0.034)
 	mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(s, 1.0, s)), at))
 	mm.set_instance_color(n, col)
 	return n + 1
@@ -854,7 +918,7 @@ func _sync_fx() -> void:
 		var k2: float = ring.z / Tokens.dur("slow")
 		var at: Vector3 = world(Vector2(ring.x, ring.y), floor_at(ring.y) + 0.03)
 		rm.set_instance_transform(rn, Transform3D(Basis.from_scale(Vector3.ONE * (0.8 + 1.0 * k2)), at))
-		rm.set_instance_color(rn, Color(Ui.col("gold"), 1.0 - k2))
+		rm.set_instance_color(rn, Color(GOLD, 1.0 - k2))
 		rn += 1
 	rm.visible_instance_count = rn
 
@@ -883,16 +947,13 @@ func _draw_overlay() -> void:
 		var fs: int = maxi(8, int(r * 1.25))
 		_overlay.draw_string(font, at + Vector2(-r, fs * 0.36), str(int(l[1]) + 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Tokens.INK)
 	var crate_cell: Vector2i = game.bal.crate_cell
-	if game.energy > 0 and game.board.chain_at(crate_cell) == MergeBoard.CRATE:
-		var top: Vector3 = world(PantryStage.center_of(crate_cell), floor_y(crate_cell.y) + 0.5) + Vector3(0.3 + crate_shake(), 0, 0.2)
+	if game.board.chain_at(crate_cell) == MergeBoard.CRATE:
+		var top: Vector3 = world(PantryStage.center_of(crate_cell), floor_y(crate_cell.y) + 0.42) + Vector3(0.33 + crate_shake(), 0, 0.05)
 		var bp: Vector2 = _project(top)
-		var u: float = _ppu
 		var glow: float = crate_glow / GLOW_TIME
 		if glow > 0.0:
-			_overlay.draw_circle(bp, u * (0.16 + 0.12 * glow), Color(Ui.col("gold"), 0.45 * glow))
-		_overlay.draw_circle(bp, u * 0.15, Tokens.INK)
-		_overlay.draw_circle(bp, u * 0.125, Ui.col("gold"))
-		UiIcons.draw(_overlay, "bolt", bp, u * 0.19, Tokens.INK)
+			_overlay.draw_circle(bp, _ppu * (0.16 + 0.12 * glow), Color(GOLD, 0.45 * glow))
+		draw_crate_mark(_overlay, bp, _ppu * 0.15, font)
 	if board.keyboard_active and board.has_focus():
 		var sb: StyleBoxFlat = StyleBoxFlat.new()
 		sb.draw_center = false

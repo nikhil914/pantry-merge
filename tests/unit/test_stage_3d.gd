@@ -174,3 +174,95 @@ func test_glazes_are_satin_and_the_rest_is_matte() -> void:
 	assert_between(FoodMeshes.JAM.a, 0.35, 0.52)
 	assert_between(FoodMeshes.PLATE.a, 0.35, 0.52)
 	assert_eq(FoodMeshes.WOOD.a, 1.0)
+
+
+func _live(st: PantryStage) -> int:
+	var n: int = 0
+	for p: RefCounted in st.get("_particles"):
+		if float(p.get("life")) > 0.0:
+			n += 1
+	return n
+
+
+func test_rapid_taps_and_merges_add_no_nodes() -> void:
+	var was: bool = Tokens.reduce_motion
+	Tokens.reduce_motion = false
+	for quality: int in [Graphics.Level.HIGH, Graphics.Level.SAVER, Graphics.Level.SIMPLE]:
+		_make(quality, true)
+		var st: PantryStage = board.stage
+		var b: MergeBoard = board.game.board
+		if st is PantryStage3D:
+			(st as PantryStage3D).force_sync()
+		var nodes: int = st.find_children("*", "", true, false).size()
+		for round_i: int in 30:
+			for x: int in b.w:
+				var c: Vector2i = Vector2i(x, round_i % (b.h - 1))
+				st.on_merge(c, PantryStage.center_of(c + Vector2i.DOWN))
+				st.on_spawn(c)
+				st.on_discovery(c)
+			st.on_bonk()
+			st.advance(0.05)
+			assert_true(_live(st) <= PantryStage3D.MAX_FX)
+		if st is PantryStage3D:
+			(st as PantryStage3D).force_sync()
+		assert_eq(st.find_children("*", "", true, false).size(), nodes, "same nodes on level %d" % quality)
+	Tokens.reduce_motion = was
+
+
+func test_effects_leave_the_rules_generator_alone() -> void:
+	_make(Graphics.Level.HIGH, true)
+	var state: int = board.game.rng.state
+	board.stage.burst(Vector2(2, 2), 0, 20)
+	board.stage.on_discovery(Vector2i(1, 1))
+	board.stage.advance(0.2)
+	assert_eq(board.game.rng.state, state)
+
+
+func test_reduce_motion_swaps_movement_for_a_fade() -> void:
+	var was: bool = Tokens.reduce_motion
+	Tokens.reduce_motion = true
+	for quality: int in [Graphics.Level.HIGH, Graphics.Level.SIMPLE]:
+		_make(quality, true)
+		var st: PantryStage = board.stage
+		var c: Vector2i = Vector2i(1, 1)
+		st.on_spawn(c)
+		st.on_merge(c, Vector2(3, 3))
+		st.on_bonk()
+		st.on_discovery(c)
+		st.on_serve([c] as Array[Vector2i], 0)
+		assert_true(st.anims.is_empty() and st.ghosts.is_empty() and st.rings.is_empty())
+		assert_eq(_live(st), 0, "no particles")
+		assert_eq(st.crate_shake(), 0.0)
+		assert_eq(st.crate_squash_k(), 1.0)
+		assert_almost_eq(st.fade_k(c), 1.0, 0.0001)
+		st.advance(Tokens.FADE + 0.01)
+		assert_eq(st.fade_k(c), 0.0)
+		assert_gt(st.crate_refused, 0.0, "the tint still says no")
+	Tokens.reduce_motion = was
+
+
+func test_crate_shows_when_it_cannot_give() -> void:
+	_make(Graphics.Level.HIGH, false)
+	assert_true(board.stage.crate_ready())
+	board.game.energy = 0
+	assert_false(board.stage.crate_ready())
+	_make(Graphics.Level.HIGH, true)
+	assert_true(board.stage.crate_blocked())
+	assert_false(board.stage.crate_ready())
+
+
+func test_dragged_item_leans_toward_a_match() -> void:
+	var was: bool = Tokens.reduce_motion
+	Tokens.reduce_motion = false
+	_make(Graphics.Level.HIGH, false)
+	var b: MergeBoard = board.game.board
+	b.put(Vector2i(0, 0), 0, 0)
+	b.put(Vector2i(4, 3), 0, 0)
+	board.press = Vector2i(0, 0)
+	board.dragging = true
+	board.drag_pos = board.stage.cell_center(Vector2i(4, 3))
+	assert_true(board.stage.snapping())
+	var before: float = board.stage.drag_point().distance_to(PantryStage.center_of(Vector2i(4, 3)))
+	board.stage.advance(0.2)
+	assert_lt(board.stage.drag_point().distance_to(PantryStage.center_of(Vector2i(4, 3))), before)
+	Tokens.reduce_motion = was

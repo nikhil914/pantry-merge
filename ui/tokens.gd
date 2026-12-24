@@ -23,6 +23,8 @@ const MOTION: Dictionary = {
 	"base": 0.22,
 	"slow": 0.4,
 }
+## Seconds of the plain fade that stands in for movement with reduce motion on.
+const FADE: float = 0.12
 const INK: Color = Color("#3b2a1e")
 
 const LIGHT: Dictionary = {

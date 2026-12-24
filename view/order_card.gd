@@ -10,6 +10,8 @@ var index: int = 0
 var order: MergeGame.Order
 var ready_to_serve: bool = false
 var _fresh_left: float = 0.0
+var _shown: Array = []
+var _tween: Tween
 
 
 func _init() -> void:
@@ -23,6 +25,7 @@ func build() -> void:
 	Ui.clear(self)
 	var now: float = Time.get_unix_time_from_system()
 	ready_to_serve = not game.cells_for(order).is_empty()
+	_shown = _state()
 	theme_type_variation = "SuccessButton" if ready_to_serve else "SecondaryButton"
 	var col: VBoxContainer = Ui.vbox(10)
 	col.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -70,6 +73,35 @@ func build() -> void:
 	add_child(col)
 	accessibility_name = Describe.order_name(game, index, order)
 	tick()
+
+
+## Everything the ticket shows that can change.
+func _state() -> Array:
+	var have: Array[bool] = []
+	var used: Array[Vector2i] = []
+	for it: Vector2i in order.items:
+		var cell: Vector2i = game.board.find(it.x, it.y, used)
+		have.append(cell.x >= 0)
+		if cell.x >= 0:
+			used.append(cell)
+	return [order, have, Describe.missing(game, order), game.is_fresh(order, Time.get_unix_time_from_system())]
+
+
+func is_current() -> bool:
+	return _shown == _state()
+
+
+## A small hop when the order has just become ready.
+func invite() -> void:
+	if Tokens.reduce_motion:
+		return
+	if _tween != null:
+		_tween.kill()
+	pivot_offset = size * 0.5
+	scale = Vector2(0.94, 0.94)
+	_tween = create_tween()
+	_tween.tween_property(self, "scale", Vector2(1.04, 1.04), Tokens.dur("fast")).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", Vector2.ONE, Tokens.dur("base")).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Updates the fresh ring. Returns true when the card should be rebuilt because the bonus just ran out.

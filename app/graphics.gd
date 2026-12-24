@@ -13,12 +13,16 @@ const SET_SIMPLE: int = 4
 
 ## Compatibility renderer note: Viewport.scaling_3d_scale is honoured by the SubViewport in 4.6.3
 ## (bilinear), so render scale is set there rather than by shrinking the viewport.
+## particles scales every burst, hop is the height of the crate's throw, squash scales every stretch and
+## bounce, stop turns on the short freeze of a big merge.
 const PARAMS: Array[Dictionary] = [
-	{"shadows": true, "msaa": Viewport.MSAA_2X, "scale": 1.0, "particles": 1.0, "idle": true, "fill": true},
-	{"shadows": false, "msaa": Viewport.MSAA_2X, "scale": 0.85, "particles": 0.7, "idle": true, "fill": true},
-	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 0.7, "particles": 0.4, "idle": false, "fill": false},
-	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 1.0, "particles": 1.0, "idle": true, "fill": true},
+	{"shadows": true, "msaa": Viewport.MSAA_2X, "scale": 1.0, "particles": 1.0, "idle": true, "fill": true, "hop": 1.0, "squash": 1.0, "stop": true},
+	{"shadows": false, "msaa": Viewport.MSAA_2X, "scale": 0.85, "particles": 0.5, "idle": true, "fill": true, "hop": 0.8, "squash": 0.7, "stop": false},
+	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 0.7, "particles": 0.25, "idle": false, "fill": false, "hop": 0.0, "squash": 0.0, "stop": false},
+	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 1.0, "particles": 0.7, "idle": true, "fill": false, "hop": 0.6, "squash": 0.6, "stop": false},
 ]
+## Below this share of particles only merges and serves throw any.
+const DUST_FROM: float = 0.4
 
 
 ## The level to draw, from the setting and the level Auto settled on.
