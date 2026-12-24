@@ -1,4 +1,4 @@
-# Pantry Merge: board looks and feel
+# Pantry Merge 1.3.0: board looks and feel
 
 Log of the pass that reshaped the 3D board after 1.2.0. Rules, balance, save keys and screens are unchanged. Everything is still built in code: no imported models, textures or plugins. Screenshots: `docs/screens/juice/`.
 

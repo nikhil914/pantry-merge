@@ -9,7 +9,7 @@ Everything needed to pick up Pantry Merge as its own project, without reading th
 | Game | Pantry Merge |
 | Type | Standalone Android app, portrait |
 | Package | `com.redbrickdev.pantrymerge` |
-| Version | 1.2.0 (version code 3), unreleased. 1.1.0 was the UI redesign |
+| Version | 1.3.0 (version code 4). 1.2.0 (code 3) added the 3D shelf and daily play, 1.1.0 was the UI redesign |
 | Engine | Godot 4.6.3 stable, GDScript, Compatibility renderer |
 | Tests | GUT 9.6.1, kept in `addons/gut` |
 | Code | [nikhil914/pantry-merge](https://github.com/nikhil914/pantry-merge), split out of [`apps/pantry_merge/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/pantry_merge) in [nikhil914/rolling-towers](https://github.com/nikhil914/rolling-towers) with its history |
@@ -113,7 +113,7 @@ Plan and log: `docs/3d-engagement.md`. Screenshots: `docs/screens/3d/`.
 
 New settings: `graphics` (0 Auto, 1 High, 2 Balanced, 3 Saver, 4 Simple board), `shake` (0 Off, 1 Low, 2 Full). New save keys, all with defaults so a 1.1 save loads: `stats`, `streak`, `specials`, `achievements`, `looks`, `auto_level`, `simple_offered`, `perf_overlay` (debug builds only; tap the version in Settings five times).
 
-## Board looks and feel
+## 1.3.0: board looks and feel
 
 Audit, quality levels, conventions and measurements: `docs/3d-juice.md`. Before and after: `docs/screens/juice/`.
 
@@ -127,4 +127,4 @@ Audit, quality levels, conventions and measurements: `docs/3d-juice.md`. Before 
 
 Paste this as the first message or the project instructions of a new project for this game:
 
-> You are working on **Pantry Merge**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.pantrymerge`, current version 1.2.0. The code is at https://github.com/nikhil914/pantry-merge. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
+> You are working on **Pantry Merge**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.pantrymerge`, current version 1.3.0. The code is at https://github.com/nikhil914/pantry-merge. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.

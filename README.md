@@ -2,7 +2,7 @@
 
 Merge-2 with orders. A cosy pantry board: tap the crate to make basic ingredients, drag two identical items together to make the next one up the chain, and serve customer orders for coins and XP.
 
-Offline, no ads, no data collection. Android only, portrait. Package `com.redbrickdev.pantrymerge`. Current version: 1.2.0 (3D shelf, Today's specials and pantry looks).
+Offline, no ads, no data collection. Android only, portrait. Package `com.redbrickdev.pantrymerge`. Current version: 1.3.0 (clearer 3D foods, softer light and livelier merging).
 
 ## Download
 
