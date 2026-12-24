@@ -157,3 +157,20 @@ func test_saver_turns_idle_motion_off() -> void:
 	_make(Graphics.Level.SAVER, false)
 	assert_false(_stage().crate_idle())
 	Tokens.reduce_motion = was
+
+
+func test_foods_stand_out_from_every_cell() -> void:
+	for dark: bool in [false, true]:
+		for shelf: String in ["oak", "walnut", "mint"]:
+			var pal: Dictionary = Collection.palette({"shelf": shelf}, dark)
+			var a: Color = pal["floor_a"]
+			assert_eq(a.a, 1.0)
+			assert_gte(Tokens.contrast(Tokens.INK, a), 7.0 if not dark else 2.0, "%s cells keep dark foods readable" % shelf)
+			assert_true(Tokens.contrast(a, pal["wood_dark"]) >= 1.8, "%s cells stand off the rails" % shelf)
+	assert_gte(Tokens.contrast(Color("#fffaf0"), Collection.palette({}, true)["floor_a"]), 4.5, "pale foods on dark cells")
+
+
+func test_glazes_are_satin_and_the_rest_is_matte() -> void:
+	assert_between(FoodMeshes.JAM.a, 0.35, 0.52)
+	assert_between(FoodMeshes.PLATE.a, 0.35, 0.52)
+	assert_eq(FoodMeshes.WOOD.a, 1.0)

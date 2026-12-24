@@ -22,7 +22,6 @@ const MAX_ITEMS: int = 64
 ## Merges: share of the pop spent bringing the two items together.
 const IMPACT: float = 0.35
 const SHAPES: int = 5
-const SHADOW_ENERGY: float = 0.26
 
 
 class Particle:
@@ -47,8 +46,8 @@ var _cam: Camera3D
 var _sun: DirectionalLight3D
 var _env: Environment
 var _overlay: Control
-var _mat: StandardMaterial3D
-var _mat_dim: StandardMaterial3D
+var _mat: ShaderMaterial
+var _mat_dim: ShaderMaterial
 var _mat_soft: StandardMaterial3D
 var _mat_glow: StandardMaterial3D
 var _mat_badge: StandardMaterial3D
@@ -114,21 +113,17 @@ func _ready() -> void:
 
 
 func _make_materials() -> void:
-	_mat = StandardMaterial3D.new()
-	_mat.vertex_color_use_as_albedo = true
-	_mat.vertex_color_is_srgb = true
-	_mat.roughness = 0.72
-	_mat.metallic_specular = 0.4
-	_mat.rim_enabled = true
-	_mat.rim = 0.3
-	_mat.rim_tint = 0.5
+	_mat = MeshKit.clay()
+	_mat_dim = MeshKit.clay(Color("#9a93a0"))
 	# Family tags always show over the foods in front, like the step numbers written on them.
-	_mat_badge = _mat.duplicate() as StandardMaterial3D
+	_mat_badge = StandardMaterial3D.new()
+	_mat_badge.roughness = 0.9
+	_mat_badge.metallic_specular = 0.2
+	_mat_badge.vertex_color_use_as_albedo = true
+	_mat_badge.vertex_color_is_srgb = true
 	_mat_badge.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat_badge.no_depth_test = true
 	_mat_badge.render_priority = 1
-	_mat_dim = _mat.duplicate() as StandardMaterial3D
-	_mat_dim.albedo_color = Color(0.62, 0.6, 0.6)
 	_mat_soft = StandardMaterial3D.new()
 	_mat_soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat_soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -154,16 +149,8 @@ func _build_room() -> void:
 	_cam.far = CAM_BACK + 30.0
 	_vp.add_child(_cam)
 	_cam.current = true
-	_sun = DirectionalLight3D.new()
-	_world.add_child(_sun)
-	# From the upper left and a little in front, so shadows fall back and to the right.
-	_sun.look_at_from_position(Vector3(-4.5, 8.0, 5.5), Vector3.ZERO, Vector3.UP)
-	_sun.light_color = Color("#fff1dc")
-	# A sun with shadows is drawn in its own additive pass by the Compatibility renderer, which comes
-	# out brighter than the same sun without shadows, so it gets less energy to look the same.
-	var energy: float = 1.25 if Tokens.dark else 1.5
-	_sun.light_energy = energy * (SHADOW_ENERGY if bool(_params["shadows"]) else 1.0)
-	_sun.shadow_enabled = bool(_params["shadows"])
+	var with_fill: bool = bool(_params["fill"])
+	_sun = CosyLight.add_lights(_world, Tokens.dark, bool(_params["shadows"]), with_fill)
 	_sun.shadow_opacity = 0.65
 	_sun.shadow_blur = 1.5
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -172,10 +159,7 @@ func _build_room() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Ui.col("bg")
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = (palette.get("wall", Color("#f6ead6")) as Color).lerp(Color.WHITE, 0.4)
-	_env.ambient_light_energy = 0.34 if Tokens.dark else 0.42
-	_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	CosyLight.set_ambient(_env, Tokens.dark, with_fill)
 	we.environment = _env
 	_world.add_child(we)
 	_shelf = MeshInstance3D.new()
@@ -596,7 +580,7 @@ func burst(at: Vector2, chain: int, n: int) -> void:
 			"Berry":
 				p.vel = out * randf_range(1.0, 1.8) + Vector3(0, randf_range(1.6, 2.4), 0)
 				p.gravity = -7.0
-				p.color = col if i % 3 != 0 else FoodMeshes.JAM
+				p.color = col if i % 3 != 0 else Color(FoodMeshes.JAM, 1.0)
 				p.size = randf_range(0.05, 0.08)
 			"Dairy":
 				p.vel = out * randf_range(0.9, 1.6) + Vector3(0, randf_range(1.6, 2.2), 0)
@@ -733,7 +717,7 @@ func _sync() -> void:
 			if ch == MergeBoard.CRATE:
 				_place_crate(c)
 				shade.set_instance_transform(shadow_n, _shadow_xf(world(PantryStage.center_of(c), floor_y(y)), 1.05, 0.0))
-				shade.set_instance_color(shadow_n, Color(0, 0, 0, 0.3))
+				shade.set_instance_color(shadow_n, Color(0.14, 0.08, 0.04, 0.45))
 				shadow_n += 1
 				continue
 			if ch < 0 or c == drag_from:
@@ -803,7 +787,7 @@ func _add_shadow(n: int, at: Vector3, width: float, height: float) -> int:
 	if n >= shade.instance_count:
 		return n
 	shade.set_instance_transform(n, _shadow_xf(at, width, height))
-	shade.set_instance_color(n, Color(0.12, 0.08, 0.05, 0.34 * clampf(1.0 - height * 0.9, 0.25, 1.0)))
+	shade.set_instance_color(n, Color(0.14, 0.08, 0.04, 0.42 * clampf(1.0 - height * 0.9, 0.25, 1.0)))
 	return n + 1
 
 

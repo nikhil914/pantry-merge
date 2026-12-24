@@ -6,6 +6,20 @@ extends RefCounted
 
 ## Scales the steps round every curve, for lighter meshes on the lower graphics levels.
 static var detail: float = 1.0
+const CLAY: Shader = preload("res://view/clay.gdshader")
+
+
+## The board's one material. tint dims it, for the crate when it is empty.
+static func clay(tint: Color = Color.WHITE) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = CLAY
+	m.set_shader_parameter("tint", tint)
+	return m
+
+
+## The same paint with a soft shine, for glazes, jars, fruit and china. Clay reads alpha as roughness.
+static func satin(c: Color, roughness: float = 0.42) -> Color:
+	return Color(c, roughness)
 
 
 class Builder:

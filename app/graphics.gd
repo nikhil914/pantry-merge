@@ -14,10 +14,10 @@ const SET_SIMPLE: int = 4
 ## Compatibility renderer note: Viewport.scaling_3d_scale is honoured by the SubViewport in 4.6.3
 ## (bilinear), so render scale is set there rather than by shrinking the viewport.
 const PARAMS: Array[Dictionary] = [
-	{"shadows": true, "msaa": Viewport.MSAA_2X, "scale": 1.0, "particles": 1.0, "idle": true},
-	{"shadows": false, "msaa": Viewport.MSAA_2X, "scale": 0.85, "particles": 0.7, "idle": true},
-	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 0.7, "particles": 0.4, "idle": false},
-	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 1.0, "particles": 1.0, "idle": true},
+	{"shadows": true, "msaa": Viewport.MSAA_2X, "scale": 1.0, "particles": 1.0, "idle": true, "fill": true},
+	{"shadows": false, "msaa": Viewport.MSAA_2X, "scale": 0.85, "particles": 0.7, "idle": true, "fill": true},
+	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 0.7, "particles": 0.4, "idle": false, "fill": false},
+	{"shadows": false, "msaa": Viewport.MSAA_DISABLED, "scale": 1.0, "particles": 1.0, "idle": true, "fill": true},
 ]
 
 

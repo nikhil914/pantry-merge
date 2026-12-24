@@ -39,8 +39,10 @@ const PALETTE: Dictionary = {
 }
 ## Cells that take the held item glow in this colour; the keyboard cursor uses ink.
 const HIGHLIGHT: Color = Color("#2f7d3e")
-const HIGHLIGHT_DARK: Color = Color("#8fe39d")
-const DARK_FLOOR: float = 0.55
+const HIGHLIGHT_DARK: Color = Color("#b4f5bd")
+const DARK_WOOD: float = 0.5
+## Turns the pale cell colours into cocoa ones, close to the flat board's dark cells.
+const DARK_FLOOR: Color = Color(0.54, 0.5, 0.47)
 const DARK_WALL: float = 0.5
 
 var equipped: Dictionary = DEFAULTS.duplicate()
@@ -141,8 +143,10 @@ static func palette(worn_looks: Dictionary, dark: bool) -> Dictionary:
 			out[k] = pal[k]
 		out["look_" + slot] = id
 	if dark:
-		for k: String in ["floor_a", "floor_b", "wood", "wood_dark"]:
-			out[k] = (out[k] as Color).darkened(DARK_FLOOR)
+		for k: String in ["wood", "wood_dark"]:
+			out[k] = (out[k] as Color).darkened(DARK_WOOD)
+		for k: String in ["floor_a", "floor_b"]:
+			out[k] = (out[k] as Color) * DARK_FLOOR
 		for k: String in ["wall", "wall_b"]:
 			out[k] = (out[k] as Color).darkened(DARK_WALL)
 	out["highlight"] = HIGHLIGHT_DARK if dark else HIGHLIGHT
