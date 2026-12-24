@@ -1,6 +1,6 @@
 # Google Play release: steps in order
 
-Requirements checked on 22 December 2026. Package `com.redbrickdev.pantrymerge`, version 1.2.0, version code 3.
+Requirements checked on 22 December 2026. Package `com.redbrickdev.pantrymerge`, version 1.3.0, version code 4.
 
 | File | What |
 |---|---|
@@ -14,7 +14,7 @@ Requirements checked on 22 December 2026. Package `com.redbrickdev.pantrymerge`,
 Play takes an `.aab`. The Release workflow builds, signs and checks it (`tools/check_bundle.sh`); a trial build of 1.2.0 passed on 23 December 2026.
 
 - [ ] Check that this repository has the Actions secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` for this game's own key. Without them the workflow only makes a debug APK.
-- [ ] Publish release `v1.2.0`, or run the **Release** workflow with tag `v1.2.0`, `build: release` and `publish` ticked. It attaches `pantry-merge-1.2.0.aab` and the APK to the release. Without `publish`, the files stay with the workflow run for 7 days and no release is made. To build on a PC instead, run `tools/build_aab.sh` with the `GODOT_ANDROID_KEYSTORE_RELEASE_*` variables set.
+- [ ] Publish release `v1.3.0`, or run the **Release** workflow with tag `v1.3.0`, `build: release` and `publish` ticked. It attaches `pantry-merge-1.3.0.aab` and the APK to the release. Without `publish`, the files stay with the workflow run for 7 days and no release is made. To build on a PC instead, run `tools/build_aab.sh` with the `GODOT_ANDROID_KEYSTORE_RELEASE_*` variables set.
 
 Every later upload needs a higher `version/code`, the same in both presets of `export_presets.cfg`, and a new `config/version` in `project.godot`. The workflow stops when the tag and `config/version` differ.
 
@@ -39,7 +39,7 @@ Every later upload needs a higher `version/code`, the same in both presets of `e
 ## 5. Choose the signing key before anyone installs from Play
 
 - [ ] Google makes its own app signing key by default, and this game's key becomes the upload key. That is fine for new players.
-- Copies of 1.0.0 from GitHub are signed with an older shared key, so no 1.2.0 build can update them. They have to be uninstalled first, which deletes their progress. The only way around it is to give Google that older key with **Change key** on the Play app signing page, before the first open testing or production release and best before the closed test. ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en))
+- Copies of 1.0.0 from GitHub are signed with an older shared key, so no build from 1.2.0 on can update them. They have to be uninstalled first, which deletes their progress. The only way around it is to give Google that older key with **Change key** on the Play app signing page, before the first open testing or production release and best before the closed test. ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en))
 
 ## 6. Closed test
 

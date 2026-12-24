@@ -4,6 +4,23 @@ extends RefCounted
 ## cakes), balls and rings, each with its colour baked into the vertices so one material serves all.
 ## Units: one cell is 1.0 wide, y is up, the front of the shelf is +z.
 
+## Scales the steps round every curve, for lighter meshes on the lower graphics levels.
+static var detail: float = 1.0
+const CLAY: Shader = preload("res://view/clay.gdshader")
+
+
+## The board's one material. tint dims it, for the crate when it is empty.
+static func clay(tint: Color = Color.WHITE) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = CLAY
+	m.set_shader_parameter("tint", tint)
+	return m
+
+
+## The same paint with a soft shine, for glazes, jars, fruit and china. Clay reads alpha as roughness.
+static func satin(c: Color, roughness: float = 0.42) -> Color:
+	return Color(c, roughness)
+
 
 class Builder:
 	extends RefCounted
@@ -21,6 +38,8 @@ class Builder:
 	## Adds a triangle, turned so it faces the way its vertex normals point.
 	func tri(a: int, b: int, c: int) -> void:
 		var face: Vector3 = (verts[b] - verts[a]).cross(verts[c] - verts[a])
+		if face.length_squared() < 0.000000000001:
+			return
 		var n: Vector3 = normals[a] + normals[b] + normals[c]
 		if face.dot(n) > 0.0:
 			indices.append_array([a, c, b])
@@ -34,8 +53,17 @@ class Builder:
 	func triangle_count() -> int:
 		return indices.size() / 3
 
-	## Darkens low and downward faces a little, like soft contact shadow.
-	func ambient_occlusion(from: int = 0, strength: float = 0.28) -> void:
+	## Drops faces that look straight down. The cameras always look from above, so nobody sees them.
+	func drop_undersides() -> void:
+		var kept: PackedInt32Array = PackedInt32Array()
+		for i: int in range(0, indices.size(), 3):
+			var n: Vector3 = normals[indices[i]] + normals[indices[i + 1]] + normals[indices[i + 2]]
+			if n.normalized().y > -0.95:
+				kept.append_array([indices[i], indices[i + 1], indices[i + 2]])
+		indices = kept
+
+	## Bakes soft shade into the colours: warm and dark at the foot and underneath, a little brighter on top.
+	func ambient_occlusion(from: int = 0, strength: float = 0.34) -> void:
 		if verts.size() <= from:
 			return
 		var lo: float = INF
@@ -48,7 +76,9 @@ class Builder:
 			var k: float = clampf((verts[i].y - lo) / span, 0.0, 1.0)
 			var shade: float = lerpf(1.0 - strength, 1.0, k * k * (3.0 - 2.0 * k)) * lerpf(0.86, 1.0, normals[i].y * 0.5 + 0.5)
 			var c: Color = colors[i]
-			colors[i] = Color(c.r * shade, c.g * shade, c.b * shade, c.a)
+			var warm: float = 1.0 - shade
+			var top: float = 0.06 * k * maxf(0.0, normals[i].y)
+			colors[i] = Color(lerpf(c.r * (shade + warm * 0.22), 1.0, top), lerpf(c.g * shade, 1.0, top), lerpf(c.b * (shade - warm * 0.12), 1.0, top), c.a)
 
 	func commit(mesh: ArrayMesh = null) -> ArrayMesh:
 		var out: ArrayMesh = mesh if mesh != null else ArrayMesh.new()
@@ -71,7 +101,7 @@ static func lift(c: Color, amount: float = 0.1) -> Color:
 static func rounded_box(b: Builder, xf: Transform3D, size: Vector3, bevel: float, col: Color, segments: int = 2) -> void:
 	var h: Vector3 = size * 0.5
 	var r: float = minf(bevel, minf(h.x, minf(h.y, h.z)))
-	var s: int = maxi(1, segments)
+	var s: int = maxi(1, segments if detail >= 0.9 else segments - 1)
 	var axes: Array[PackedFloat32Array] = [_rounded_axis(h.x, r, s), _rounded_axis(h.y, r, s), _rounded_axis(h.z, r, s)]
 	var inner: Vector3 = h - Vector3(r, r, r)
 	for axis: int in 3:
@@ -113,10 +143,12 @@ static func _rounded_axis(half: float, r: float, s: int) -> PackedFloat32Array:
 
 ## Surface of revolution round the y axis. profile holds (radius, height) points from bottom to top.
 ## Repeat a point to keep a sharp edge there.
-static func lathe(b: Builder, xf: Transform3D, profile: PackedVector2Array, col: Color, sides: int = 14) -> void:
+## span below a full turn leaves a gap, starting at angle from (0 is right, a quarter turn is the front).
+static func lathe(b: Builder, xf: Transform3D, profile: PackedVector2Array, col: Color, sides_full: int = 14, from: float = 0.0, span: float = TAU) -> void:
 	var n_pts: int = profile.size()
 	if n_pts < 2:
 		return
+	var sides: int = steps(sides_full, span)
 	var pn: PackedVector2Array = PackedVector2Array()
 	for i: int in n_pts:
 		var acc: Vector2 = Vector2.ZERO
@@ -133,7 +165,7 @@ static func lathe(b: Builder, xf: Transform3D, profile: PackedVector2Array, col:
 	var start: int = b.verts.size()
 	for i: int in n_pts:
 		for k: int in sides + 1:
-			var a: float = TAU * float(k) / float(sides)
+			var a: float = from + span * float(k) / float(sides)
 			var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))
 			var p: Vector3 = dir * profile[i].x + Vector3(0, profile[i].y, 0)
 			var n: Vector3 = dir * pn[i].x + Vector3(0, pn[i].y, 0)
@@ -145,6 +177,29 @@ static func lathe(b: Builder, xf: Transform3D, profile: PackedVector2Array, col:
 		for k: int in sides:
 			var a: int = start + i * row + k
 			b.quad(a, a + 1, a + row + 1, a + row)
+
+
+## Steps round part of a circle at the current detail.
+static func steps(full: int, span: float = TAU) -> int:
+	return maxi(3, int(round(float(full) * detail * span / TAU)))
+
+
+## Cylinder with a slice missing, for cakes and cheese. cut colours the two cut faces.
+static func sliced_cylinder(b: Builder, xf: Transform3D, radius: float, height: float, chamfer: float, col: Color, cut: Color, sides: int, from: float, span: float) -> void:
+	var c: float = minf(chamfer, height * 0.5)
+	var outline: PackedVector2Array = PackedVector2Array([Vector2(radius, 0), Vector2(radius, height - c), Vector2(radius - c, height), Vector2(0, height)])
+	lathe(b, xf, outline, col, sides, from, span)
+	for end: int in 2:
+		var a: float = from + span * float(end)
+		var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))
+		var n: Vector3 = (xf.basis * (Vector3(-sin(a), 0.0, cos(a)) * (1.0 if end == 1 else -1.0))).normalized()
+		var hub: int = b.vertex(xf * Vector3.ZERO, n, cut)
+		var prev: int = -1
+		for p: Vector2 in outline:
+			var v: int = b.vertex(xf * (dir * p.x + Vector3(0, p.y, 0)), n, cut)
+			if prev >= 0:
+				b.tri(hub, prev, v)
+			prev = v
 
 
 static func _seg_normal(a: Vector2, c: Vector2) -> Vector2:
@@ -197,8 +252,9 @@ static func pill(b: Builder, xf: Transform3D, radius: float, length: float, col:
 
 
 ## Ring lying flat, centred on xf.origin.
-static func ring(b: Builder, xf: Transform3D, radius: float, thickness: float, col: Color, sides: int = 16, around: int = 6) -> void:
+static func ring(b: Builder, xf: Transform3D, radius: float, thickness: float, col: Color, sides_full: int = 16, around: int = 6) -> void:
 	var start: int = b.verts.size()
+	var sides: int = steps(sides_full)
 	for i: int in sides + 1:
 		var a: float = TAU * float(i) / float(sides)
 		var dir: Vector3 = Vector3(cos(a), 0.0, sin(a))

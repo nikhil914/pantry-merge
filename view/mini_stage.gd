@@ -7,7 +7,8 @@ var palette: Dictionary = {}
 var _vp: SubViewport
 var _world: Node3D
 var _cam: Camera3D
-var _mat: StandardMaterial3D
+var _mat: ShaderMaterial
+var _soft: StandardMaterial3D
 
 
 func _init() -> void:
@@ -33,28 +34,14 @@ func _build(pitch_deg: float, view_width: float) -> void:
 	_cam.rotation = Vector3(-deg_to_rad(pitch_deg), 0, 0)
 	_cam.position = _cam.basis.z * 10.0
 	_vp.add_child(_cam)
-	var sun: DirectionalLight3D = DirectionalLight3D.new()
-	_world.add_child(sun)
-	sun.look_at_from_position(Vector3(-4.5, 8.0, 5.5), Vector3.ZERO, Vector3.UP)
-	sun.light_color = Color("#fff1dc")
-	sun.light_energy = 1.25 if Tokens.dark else 1.5
+	CosyLight.add_lights(_world, Tokens.dark, false, true)
 	var we: WorldEnvironment = WorldEnvironment.new()
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#fff6ea")
-	env.ambient_light_energy = 0.34 if Tokens.dark else 0.42
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	CosyLight.set_ambient(env, Tokens.dark, true)
 	we.environment = env
 	_world.add_child(we)
-	_mat = StandardMaterial3D.new()
-	_mat.vertex_color_use_as_albedo = true
-	_mat.vertex_color_is_srgb = true
-	_mat.roughness = 0.72
-	_mat.metallic_specular = 0.4
-	_mat.rim_enabled = true
-	_mat.rim = 0.3
-	_mat.rim_tint = 0.5
+	_mat = MeshKit.clay()
 
 
 func _mesh(m: Mesh, at: Vector3, mat: Material = null) -> MeshInstance3D:
@@ -63,6 +50,19 @@ func _mesh(m: Mesh, at: Vector3, mat: Material = null) -> MeshInstance3D:
 	mi.material_override = mat if mat != null else _mat
 	mi.position = at
 	_world.add_child(mi)
+	return mi
+
+
+## Soft round shadow under something standing on the plank.
+func _blob(at: Vector3, width: float, strength: float = 0.4) -> MeshInstance3D:
+	if _soft == null:
+		_soft = StandardMaterial3D.new()
+		_soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_soft.albedo_texture = MeshKit.radial_texture()
+		_soft.albedo_color = Color(0.14, 0.08, 0.04, strength)
+	var mi: MeshInstance3D = _mesh(MeshKit.blob_shadow_quad(), at + Vector3(0, 0.006, 0), _soft)
+	mi.scale = Vector3(width, 1.0, width * 0.85)
 	return mi
 
 

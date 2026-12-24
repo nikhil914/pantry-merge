@@ -4,8 +4,6 @@ extends HBoxContainer
 
 signal energy_pressed
 
-const CHIP_H: int = 120
-
 var game: MergeGame
 var _level: Label
 var _level_chip: PanelContainer
@@ -15,6 +13,13 @@ var _coin_chip: PanelContainer
 var _energy: Button
 var _energy_count: Label
 var _energy_next: Label
+var _coin_tween: Tween
+var _xp_tween: Tween
+
+
+## One height for every chip: a full touch target, taller only when large text needs it for two lines.
+static func chip_height() -> float:
+	return maxf(float(Tokens.TARGET), Ui.line_h("title") + Ui.line_h("caption") + float(Ui.LIP) + 8.0)
 
 
 func _ready() -> void:
@@ -22,15 +27,18 @@ func _ready() -> void:
 	var lvl: PanelContainer = _chip()
 	_level_chip = lvl
 	lvl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lvl.size_flags_stretch_ratio = 1.3
+	lvl.size_flags_stretch_ratio = 1.15
 	var lv: VBoxContainer = Ui.vbox(6)
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
 	_level = Ui.label("", Ui.fs("label"), Ui.col("ink"), HORIZONTAL_ALIGNMENT_LEFT)
+	_level.theme_type_variation = "StrongLabel"
 	lv.add_child(_level)
 	_xp = ProgressBar.new()
 	_xp.show_percentage = false
-	_xp.custom_minimum_size = Vector2(0, 18)
-	_xp.add_theme_stylebox_override("background", Ui.box(Ui.col("surface_alt"), 9))
-	var fill: StyleBoxFlat = Ui.box(Ui.col("primary"), 9)
+	_xp.step = 0.01
+	_xp.custom_minimum_size = Vector2(0, 22)
+	_xp.add_theme_stylebox_override("background", Ui.box(Ui.col("surface_alt"), 11))
+	var fill: StyleBoxFlat = Ui.box(Ui.col("primary"), 11)
 	fill.content_margin_left = 0
 	fill.content_margin_right = 0
 	_xp.add_theme_stylebox_override("fill", fill)
@@ -45,28 +53,33 @@ func _ready() -> void:
 	ch.alignment = BoxContainer.ALIGNMENT_CENTER
 	ch.add_child(UiIcons.Glyph.new("coin", Ui.col("gold"), 60))
 	_coins = Ui.label("", Ui.fs("title"), Ui.col("ink"))
+	_coins.theme_type_variation = "StrongLabel"
 	_coins.autowrap_mode = TextServer.AUTOWRAP_OFF
 	ch.add_child(_coins)
 	_coin_chip.add_child(ch)
 	add_child(_coin_chip)
 
 	_energy = Button.new()
-	_energy.theme_type_variation = "SecondaryButton"
-	_energy.custom_minimum_size = Vector2(0, CHIP_H)
+	_energy.theme_type_variation = "PlayButton"
+	_energy.custom_minimum_size = Vector2(0, chip_height())
 	_energy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_energy.size_flags_stretch_ratio = 1.2
+	_energy.size_flags_stretch_ratio = 1.35
 	_energy.pressed.connect(func() -> void:
 		Sfx.play("tap")
 		energy_pressed.emit())
 	var eh: HBoxContainer = Ui.hbox(10)
 	eh.alignment = BoxContainer.ALIGNMENT_CENTER
 	eh.set_anchors_preset(Control.PRESET_FULL_RECT)
+	eh.offset_bottom = -Ui.LIP
+	_energy.button_down.connect(func() -> void: eh.position.y = Ui.SINK)
+	_energy.button_up.connect(func() -> void: eh.position.y = 0.0)
 	eh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	eh.add_child(UiIcons.Glyph.new("bolt", Ui.col("gold"), 56))
 	var ev: VBoxContainer = Ui.vbox(0)
 	ev.alignment = BoxContainer.ALIGNMENT_CENTER
 	ev.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_energy_count = Ui.label("", Ui.fs("title"), Ui.col("ink"))
+	_energy_count.theme_type_variation = "StrongLabel"
 	_energy_next = Ui.label("", Ui.fs("caption"), Ui.col("muted"))
 	for l: Label in [_energy_count, _energy_next]:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,15 +93,14 @@ func _ready() -> void:
 
 func _chip() -> PanelContainer:
 	var p: PanelContainer = Ui.panel(Ui.col("surface"), Tokens.RADIUS_CARD)
-	p.custom_minimum_size = Vector2(0, CHIP_H)
+	p.custom_minimum_size = Vector2(0, chip_height())
 	return p
 
 
 func refresh() -> void:
 	var now: float = Time.get_unix_time_from_system()
 	_level.text = Strings.LEVEL % game.level
-	_xp.max_value = game.xp_needed()
-	_xp.value = game.xp
+	_fill_xp()
 	_level_chip.accessibility_name = "%s, %s" % [_level.text, Strings.XP % [game.xp, game.xp_needed()]]
 	_coins.text = Strings.COINS % game.coins
 	_coin_chip.accessibility_name = Strings.COINS_NAME % game.coins
@@ -101,14 +113,32 @@ func refresh() -> void:
 	_energy.accessibility_name = Strings.ENERGY_NAME % [game.energy, game.bal.energy_max] + ("" if full else ", " + _energy_next.text)
 
 
-## Small bounce on the coin chip after earning coins.
+## Slides the bar up to the new XP. A new level or reduce motion sets it at once.
+func _fill_xp() -> void:
+	var need: float = float(game.xp_needed())
+	var at_once: bool = Tokens.reduce_motion or not is_equal_approx(_xp.max_value, need) or float(game.xp) < _xp.value
+	if at_once:
+		if _xp_tween != null:
+			_xp_tween.kill()
+		_xp.max_value = need
+		_xp.value = game.xp
+	elif float(game.xp) > _xp.value and (_xp_tween == null or not _xp_tween.is_running()):
+		_xp_tween = create_tween()
+		_xp_tween.tween_property(_xp, "value", float(game.xp), Tokens.dur("slow")).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+## Small bounce on the coin chip, timed for when the coins fly in.
 func bump_coins() -> void:
 	if Tokens.reduce_motion:
 		return
+	if _coin_tween != null:
+		_coin_tween.kill()
+	_coin_chip.scale = Vector2.ONE
 	_coin_chip.pivot_offset = _coin_chip.size * 0.5
-	var tw: Tween = create_tween()
-	tw.tween_property(_coin_chip, "scale", Vector2(1.08, 1.08), Tokens.dur("fast"))
-	tw.tween_property(_coin_chip, "scale", Vector2.ONE, Tokens.dur("base"))
+	_coin_tween = create_tween()
+	_coin_tween.tween_interval(Tokens.dur("slow"))
+	_coin_tween.tween_property(_coin_chip, "scale", Vector2(1.1, 1.1), Tokens.dur("fast")).set_ease(Tween.EASE_OUT)
+	_coin_tween.tween_property(_coin_chip, "scale", Vector2.ONE, Tokens.dur("base")).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func coins_center() -> Vector2:

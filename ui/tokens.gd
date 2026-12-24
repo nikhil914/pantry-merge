@@ -23,6 +23,8 @@ const MOTION: Dictionary = {
 	"base": 0.22,
 	"slow": 0.4,
 }
+## Seconds of the plain fade that stands in for movement with reduce motion on.
+const FADE: float = 0.12
 const INK: Color = Color("#3b2a1e")
 
 const LIGHT: Dictionary = {
@@ -37,11 +39,11 @@ const LIGHT: Dictionary = {
 	"muted": Color("#6c5646"),
 	"primary": Color("#b95a14"),
 	"on_primary": Color("#ffffff"),
-	"success": Color("#3f9a50"),
-	"on_success": Color("#10240f"),
-	"warn": Color("#c98516"),
-	"danger": Color("#c8453c"),
-	"gold": Color("#d9a21b"),
+	"success": Color("#2f7d3e"),
+	"on_success": Color("#ffffff"),
+	"warn": Color("#8a5a08"),
+	"danger": Color("#b5352d"),
+	"gold": Color("#a8760a"),
 	"scrim": Color(0.12, 0.08, 0.05, 0.55),
 }
 const DARK: Dictionary = {
@@ -83,10 +85,15 @@ static func space(step: int) -> int:
 	return SPACE[clampi(step, 0, SPACE.size() - 1)]
 
 
-## Seconds for a motion role; halved with reduce motion.
+## Seconds for a motion role. Movement is skipped with reduce motion on, never sped up, so the length
+## stays the same; what replaces it is a fade, see fade().
 static func dur(role: String) -> float:
-	var s: float = float(MOTION.get(role, 0.22))
-	return s * 0.5 if reduce_motion else s
+	return float(MOTION.get(role, 0.22))
+
+
+## Seconds for a change of opacity: the role's own length, or the short plain fade of reduce motion.
+static func fade(role: String) -> float:
+	return FADE if reduce_motion else dur(role)
 
 
 ## Theme setting: 0 system, 1 light, 2 dark.

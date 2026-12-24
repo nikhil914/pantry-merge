@@ -9,7 +9,7 @@ Everything needed to pick up Pantry Merge as its own project, without reading th
 | Game | Pantry Merge |
 | Type | Standalone Android app, portrait |
 | Package | `com.redbrickdev.pantrymerge` |
-| Version | 1.2.0 (version code 3), unreleased. 1.1.0 was the UI redesign |
+| Version | 1.3.0 (version code 4). 1.2.0 (code 3) added the 3D shelf and daily play, 1.1.0 was the UI redesign |
 | Engine | Godot 4.6.3 stable, GDScript, Compatibility renderer |
 | Tests | GUT 9.6.1, kept in `addons/gut` |
 | Code | [nikhil914/pantry-merge](https://github.com/nikhil914/pantry-merge), split out of [`apps/pantry_merge/`](https://github.com/nikhil914/rolling-towers/tree/main/apps/pantry_merge) in [nikhil914/rolling-towers](https://github.com/nikhil914/rolling-towers) with its history |
@@ -75,7 +75,7 @@ tools/build_apk.sh           # unsigned release APK at build/pantry_merge-unsign
 tools/build_apk.sh debug     # debug export (needs GODOT_ANDROID_KEYSTORE_DEBUG_* set)
 tools/build_aab.sh           # Play Store bundle at build/pantry_merge.aab (needs a full Android SDK and JDK 17+)
 tools/store_art.sh           # launcher icons, store graphics and screenshots
-tools/shot.sh out.png 1      # screenshot of level 1 under xvfb; taps are window coords (540x960)
+tools/shot.sh out.png 1      # screenshot of level 1 under xvfb; the steps for sample boards, drags, themes and looks are listed in tools/shot.gd
 ```
 
 `build_apk.sh` needs the Godot 4.6.3 Android export templates and `ANDROID_HOME` pointing at an SDK with build-tools (only `zipalign` and `apksigner` are used, for signing afterwards).
@@ -107,11 +107,15 @@ Plan and log: `docs/3d-engagement.md`. Screenshots: `docs/screens/3d/`.
 
 - The board draws through `PantryStage`. Graphics Auto, High, Balanced or Saver use `PantryStage3D`; Simple board uses `PantryStage2D`, the 1.1.0 drawing. Rules, balance and energy are unchanged.
 - 3D on the Compatibility renderer: one sun (real shadows on High only, foods get blob shadows), orthographic camera at 48 degrees, one `MultiMeshInstance3D` per food, the viewport stops rendering while nothing moves. Full board on High: about 53k triangles, 40 mesh nodes, 4 materials (`tools/perf.sh`).
-- A sun with shadows comes out brighter in the Compatibility renderer, so it gets `SHADOW_ENERGY` of the plain sun's energy (`view/pantry_stage_3d.gd`).
+- A sun with shadows comes out brighter in the Compatibility renderer, so it gets `SHADOW_ENERGY` of the plain sun's energy (`view/cosy_light.gd`).
 - Engagement: Today's specials (3 goals from the date seed, one swap a day), a streak with two freezes, 8 looks unlocked by play, day summary with bests, 15 achievements, local stats. Rewards are looks only.
 - First launch opens straight on the board; specials, looks and stats show after the first served order.
 
 New settings: `graphics` (0 Auto, 1 High, 2 Balanced, 3 Saver, 4 Simple board), `shake` (0 Off, 1 Low, 2 Full). New save keys, all with defaults so a 1.1 save loads: `stats`, `streak`, `specials`, `achievements`, `looks`, `auto_level`, `simple_offered`, `perf_overlay` (debug builds only; tap the version in Settings five times).
+
+## 1.3.0: board looks and feel
+
+Audit, quality levels, conventions and measurements: `docs/3d-juice.md`. Before and after: `docs/screens/juice/`.
 
 ## Open ideas
 
@@ -123,4 +127,4 @@ New settings: `graphics` (0 Auto, 1 High, 2 Balanced, 3 Saver, 4 Simple board), 
 
 Paste this as the first message or the project instructions of a new project for this game:
 
-> You are working on **Pantry Merge**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.pantrymerge`, current version 1.2.0. The code is at https://github.com/nikhil914/pantry-merge. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.
+> You are working on **Pantry Merge**, a small offline Android game in Godot 4.6.3 (GDScript, static typing, Compatibility renderer, portrait 1080x1920), package `com.redbrickdev.pantrymerge`, current version 1.3.0. The code is at https://github.com/nikhil914/pantry-merge. Read `docs/handoff.md` first. Rules live in `rules/` with no Node dependencies, views in `view/`, balance in `data/*.tres`, GUT tests in `tests/unit/`. Run `tools/test.sh` before every commit; it must pass with no errors or warnings. Follow the project rules in that file.

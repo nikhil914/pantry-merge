@@ -95,3 +95,38 @@ func test_merge_streak_climbs_a_semitone_capped_at_an_octave() -> void:
 	assert_almost_eq(Sfx.combo_pitch(0, 12) / Sfx.combo_pitch(0, 0), 2.0, 0.0001)
 	assert_almost_eq(Sfx.combo_pitch(0, 40), Sfx.combo_pitch(0, 12), 0.0001)
 	assert_gt(Sfx.combo_pitch(3, 0), Sfx.combo_pitch(1, 0))
+
+
+func test_motion_curves_start_and_settle() -> void:
+	assert_almost_eq(EffectsClock.hop(0.0), 0.0, 0.0001)
+	assert_almost_eq(EffectsClock.hop(0.5), 1.0, 0.0001)
+	assert_almost_eq(EffectsClock.hop(1.0), 0.0, 0.0001)
+	assert_almost_eq(EffectsClock.pop(0.0), 0.0, 0.0001)
+	assert_almost_eq(EffectsClock.pop(1.0), 1.0, 0.0001)
+	assert_gt(EffectsClock.pop(0.45), 1.05, "goes past its size before it settles")
+	assert_almost_eq(EffectsClock.squash(0.0, 0.2), 1.0, 0.0001)
+	assert_almost_eq(EffectsClock.squash(1.0, 0.2), 1.0, 0.0001)
+	assert_lt(EffectsClock.squash(0.3, 0.2), 0.9)
+
+
+func test_spotlight_fades_and_skips_reduce_motion() -> void:
+	var fx: EffectsClock = EffectsClock.new()
+	assert_eq(fx.spotlight(), 0.0)
+	fx.celebrate(1.0)
+	fx.advance(0.3)
+	assert_eq(fx.spotlight(), 1.0)
+	fx.advance(1.0)
+	assert_eq(fx.spotlight(), 0.0)
+	fx.reduce_motion = true
+	fx.celebrate(1.0)
+	fx.advance(0.3)
+	assert_eq(fx.spotlight(), 0.0)
+
+
+func test_effects_scale_down_the_quality_ladder() -> void:
+	for key: String in ["particles", "hop", "squash"]:
+		var high: float = float(Graphics.params(Graphics.Level.HIGH)[key])
+		var mid: float = float(Graphics.params(Graphics.Level.BALANCED)[key])
+		var low: float = float(Graphics.params(Graphics.Level.SAVER)[key])
+		assert_true(high > mid and mid > low, key)
+	assert_false(bool(Graphics.params(Graphics.Level.SAVER)["stop"]))

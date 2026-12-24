@@ -217,6 +217,12 @@ func play_serve(cells: Array[Vector2i], slot: int = -1) -> void:
 	redraw()
 
 
+## Marks an item made for the first time.
+func celebrate(cell: Vector2i) -> void:
+	stage.on_discovery(cell)
+	redraw()
+
+
 func energy_ticked() -> void:
 	stage.on_energy()
 
