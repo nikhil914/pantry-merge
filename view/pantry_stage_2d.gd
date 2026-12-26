@@ -23,6 +23,7 @@ var _particles: Array[Particle] = []
 
 func _init(owner_board: BoardCanvas) -> void:
 	super(owner_board)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for i: int in MAX_PARTICLES:
 		_particles.append(Particle.new())
 
