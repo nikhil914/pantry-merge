@@ -2,6 +2,7 @@
 """Cuts a 2x2 sheet with a flat key colour into four transparent 256x256 sprites.
 
 Usage: tools/cut_sheet.py art/sheets/sheet_1.png wheat,flour,dough,bun art/items [preview.png]
+Put ~ after a name for glass and other foods with a pale, cool outline: jam_jar~,berry_tart,...
 Works with a magenta or a blue key colour. Needs Pillow and numpy.
 Prints a line per sprite: size, empty margin in the sheet, and pixels that still show the key colour.
 """
@@ -38,7 +39,7 @@ def grow(col: np.ndarray, known: np.ndarray, steps: int) -> np.ndarray:
     return col
 
 
-def cut(quarter: Image.Image, key: np.ndarray, blue: bool) -> tuple[Image.Image, tuple]:
+def cut(quarter: Image.Image, key: np.ndarray, blue: bool, glassy: bool) -> tuple[Image.Image, tuple]:
     a = np.asarray(quarter).astype(np.float32)
     m = key_strength(a, blue)
     full = float(key_strength(key[None, None, :], blue)[0, 0])
@@ -50,7 +51,16 @@ def cut(quarter: Image.Image, key: np.ndarray, blue: bool) -> tuple[Image.Image,
     # Edge pixels carry the key colour, so they take their colour from the clean outline beside them.
     clean = ~near | ((alpha > 0.985) & (m < -22.0))
     rgb = grow(a, clean, 24)
-    if not blue:
+    if glassy:
+        # Glass and milk have pale, cool outlines: take the key colour out of each edge pixel instead.
+        part = np.clip(alpha, 0.25, 1.0)[..., None]
+        rgb = np.clip((a - (1.0 - part) * key) / part, 0, 255)
+        spill = np.maximum(key_strength(rgb, blue) - (12.0 if blue else -4.0), 0.0) * near
+        rgb[..., 2] -= spill
+        if not blue:
+            rgb[..., 0] -= spill
+        rgb = grow(rgb, ~near | (alpha > 0.5), 24)
+    elif not blue:
         # Strands thinner than the blur of their edges have no clean pixels: pull their pink back to straw.
         r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
         pink = near & (r > 1.2 * g) & (b > 0.6 * g)
@@ -79,7 +89,9 @@ def main() -> None:
     sprites = []
     for i, name in enumerate(names):
         x, y = i % 2 * half, i // 2 * half
-        sprite, box = cut(sheet.crop((x, y, x + half, y + half)), key, blue)
+        glassy = name.endswith("~")
+        name = name.rstrip("~")
+        sprite, box = cut(sheet.crop((x, y, x + half, y + half)), key, blue, glassy)
         sprite.save(f"{sys.argv[3]}/{name}.png")
         q = np.asarray(sprite).astype(np.float32)
         left = int(((q[..., 3] > 40) & (key_strength(q, blue) > 40)).sum())

@@ -19,6 +19,13 @@ func test_pictures_are_square_and_see_through_at_the_edges() -> void:
 		assert_gte(maxf(used.size.x, used.size.y), 230.0, "%s fills its picture" % id)
 
 
+func test_every_food_and_the_crate_have_a_picture() -> void:
+	for family: String in ItemArt.ART:
+		for id: String in ItemArt.ART[family]:
+			assert_true(FoodSprites.has(id), id)
+	assert_true(FoodSprites.has("crate"))
+
+
 func test_cutouts_stay_in_their_cell() -> void:
 	for id: String in ids:
 		var box: AABB = FoodSprites.cutout(id, PantryStage3D.PITCH, FoodSprites.board_foot(id, PantryStage3D.PITCH)).get_aabb()
