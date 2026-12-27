@@ -9,6 +9,7 @@ var _t: float = 0.0
 func _ready() -> void:
 	custom_minimum_size = Vector2(0, 420)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_process(not Tokens.reduce_motion)
 
 

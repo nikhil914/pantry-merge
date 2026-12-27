@@ -127,7 +127,12 @@ func test_full_board_stays_inside_the_node_budget() -> void:
 	var st: PantryStage3D = _stage()
 	st.force_sync()
 	assert_true(st.mesh_node_count() <= 80, "mesh nodes %d" % st.mesh_node_count())
-	assert_true(st.material_count() <= 8, "materials %d" % st.material_count())
+	# Each painted food brings its own picture, and still draws in one call.
+	var pictures: int = 0
+	for ch: MergeChain in bal.chains:
+		for t: int in ch.tiers.size():
+			pictures += 1 if FoodSprites.has(ItemArt.art_id(ch.title, t)) else 0
+	assert_true(st.material_count() <= 8 + pictures, "materials %d" % st.material_count())
 
 
 func test_simple_board_switch_keeps_the_game() -> void:

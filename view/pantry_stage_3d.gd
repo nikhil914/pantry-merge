@@ -226,7 +226,12 @@ func _item_multi(chain: int, tier: int) -> MultiMeshInstance3D:
 	var key: int = chain * 100 + tier
 	if _items.has(key):
 		return _items[key]
-	var mi: MultiMeshInstance3D = _multi(FoodMeshes.mesh(game.bal.chains[chain], tier, level), MAX_ITEMS, _mat, false)
+	var id: String = ItemArt.art_id(game.bal.chains[chain].title, tier)
+	var mi: MultiMeshInstance3D
+	if FoodSprites.has(id):
+		mi = _multi(FoodSprites.cutout(id, PITCH, FoodSprites.board_foot(id, PITCH)), MAX_ITEMS, FoodSprites.material(id, Tokens.dark), false)
+	else:
+		mi = _multi(FoodMeshes.mesh(game.bal.chains[chain], tier, level), MAX_ITEMS, _mat, false)
 	# Foods get blob shadows; only the shelf, wall and crate cast real ones.
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_items[key] = mi
@@ -469,6 +474,9 @@ func _item_height(c: Vector2i) -> float:
 func food_height(chain: int, tier: int) -> float:
 	var key: int = chain * 100 + tier
 	if not _heights.has(key):
+		if FoodSprites.has(ItemArt.art_id(game.bal.chains[chain].title, tier)):
+			_heights[key] = FoodSprites.TAP_HEIGHT
+			return FoodSprites.TAP_HEIGHT
 		_heights[key] = FoodMeshes.mesh(game.bal.chains[chain], tier, level).get_aabb().end.y
 	return float(_heights[key])
 

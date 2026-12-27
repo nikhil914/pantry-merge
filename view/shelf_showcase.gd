@@ -12,16 +12,14 @@ func _ready() -> void:
 	var n: int = chain.tiers.size()
 	_build(24.0, float(n) + 0.6)
 	_plank(float(n) + 0.4, 1.0)
-	var dark: StandardMaterial3D = StandardMaterial3D.new()
-	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dark.albedo_color = Color(Ui.col("muted"), 1.0).darkened(0.35)
+	var dark: Color = Color(Ui.col("muted"), 1.0).darkened(0.35)
 	var plate: ArrayMesh = _plate_mesh()
 	for t: int in n:
 		var x: float = float(t) - float(n - 1) * 0.5
 		_mesh(plate, Vector3(x, 0, 0))
 		var known: bool = found.has(chain_index, t)
-		var mi: MeshInstance3D = _mesh(FoodMeshes.mesh(chain, t), Vector3(x, 0.03, 0), null if known else dark)
-		mi.scale = Vector3.ONE * 0.95
+		var mi: MeshInstance3D = _food(chain, t, Vector3(x, 0.03, 0), Color.TRANSPARENT if known else dark)
+		mi.scale = Vector3.ONE * (0.8 if FoodSprites.has(ItemArt.art_id(chain.title, t)) else 0.95)
 
 
 func _plate_mesh() -> ArrayMesh:

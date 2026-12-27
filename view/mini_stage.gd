@@ -4,6 +4,7 @@ extends SubViewportContainer
 ## It renders only while on screen.
 
 var palette: Dictionary = {}
+var _pitch: float = 0.0
 var _vp: SubViewport
 var _world: Node3D
 var _cam: Camera3D
@@ -17,6 +18,7 @@ func _init() -> void:
 
 
 func _build(pitch_deg: float, view_width: float) -> void:
+	_pitch = pitch_deg
 	if palette.is_empty():
 		palette = Collection.palette(Collection.DEFAULTS, Tokens.dark)
 	_vp = SubViewport.new()
@@ -51,6 +53,22 @@ func _mesh(m: Mesh, at: Vector3, mat: Material = null) -> MeshInstance3D:
 	mi.position = at
 	_world.add_child(mi)
 	return mi
+
+
+## A food standing in the scene: its picture facing the camera, or its clay model without one.
+## A shade other than clear shows only its outline in that colour.
+func _food(chain: MergeChain, tier: int, at: Vector3, shade: Color = Color.TRANSPARENT) -> MeshInstance3D:
+	var id: String = ItemArt.art_id(chain.title, tier)
+	var hidden: bool = shade.a > 0.0
+	if FoodSprites.has(id):
+		var mat: Material = FoodSprites.flat_material(id, shade) if hidden else FoodSprites.material(id, Tokens.dark)
+		return _mesh(FoodSprites.cutout(id, _pitch, 0.0), at, mat)
+	var clay: StandardMaterial3D = null
+	if hidden:
+		clay = StandardMaterial3D.new()
+		clay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		clay.albedo_color = shade
+	return _mesh(FoodMeshes.mesh(chain, tier), at, clay)
 
 
 ## Soft round shadow under something standing on the plank.

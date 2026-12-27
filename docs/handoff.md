@@ -95,7 +95,7 @@ Keep the package name and the signing key. Android only installs an update over 
 - All tuning numbers in `.tres`; regenerate with the `tools/` script rather than hand-editing.
 - Seeded `RandomNumberGenerator` and fixed steps, so a level or run replays from its seed.
 - Touch first: hit targets at least 48 dp (about 120 px at 1080 wide); mouse emulation on for desktop.
-- Placeholder art only (`_draw()` shapes, `Label`, `ColorRect`) until an art pass is asked for. UI from Containers.
+- Foods are painted pictures in `art/items/`; other art stays drawn or built in code unless asked for. UI from Containers.
 - Offline. No ads, analytics, network or plugins without asking the owner.
 - Never use names, art, levels or audio of existing games.
 - Git author `Nik <nikhilranjan914@gmail.com>`, Conventional Commit messages, no tool or assistant attribution anywhere.
@@ -117,10 +117,16 @@ New settings: `graphics` (0 Auto, 1 High, 2 Balanced, 3 Saver, 4 Simple board), 
 
 Audit, quality levels, conventions and measurements: `docs/3d-juice.md`. Before and after: `docs/screens/juice/`.
 
+## Painted foods
+
+- `art/items/` holds 27 foods and the crate as 256x256 PNGs, named by `ItemArt.art_id`. `art/sheets/` keeps the raw 2x2 sheets; Godot skips that folder.
+- `tools/cut_sheet.py` cuts a sheet with a flat magenta or blue background into sprites. New `.import` files need `mipmaps/generate=true` and `detect_3d/compress_to=0`.
+- `view/food_sprites.gd` serves the flat icons and the standing cut-outs on the 3D board. A food without a picture falls back to its drawn icon and clay model.
+- The 3D crate stays a model, because its looks recolour it and its lid opens. The crate picture is for Simple board and its home screen.
+
 ## Open ideas
 
 - More chains and a second board or room.
-- Art pass for item icons (currently drawn shapes).
 - Play Store submission: listing, graphics and form answers are ready in `docs/store/`; follow `docs/store/README.md`.
 
 ## Starter brief for a new project

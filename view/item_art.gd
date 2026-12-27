@@ -19,6 +19,10 @@ const COFFEE: Color = Color("#5b3a22")
 const WOOD: Color = Color("#c8a06a")
 const CREAM: Color = Color("#fff3dc")
 
+## Half side of a picture, in radii.
+const PICTURE: float = 1.04
+const CRATE_EMPTY: Color = Color(0.72, 0.7, 0.68)
+
 ## When alpha is above zero every fill uses this colour, for silhouettes.
 static var silhouette: Color = Color(0, 0, 0, 0)
 static var _c: Vector2 = Vector2.ZERO
@@ -41,12 +45,20 @@ static func draw(ci: CanvasItem, center: Vector2, radius: float, chain: MergeCha
 	_u = radius * 0.9
 	_w = maxf(2.0, radius * 0.07)
 	var id: String = art_id(chain.title, tier)
-	if id == "":
+	if FoodSprites.has(id):
+		_picture(ci, id, center, radius)
+	elif id == "":
 		_fallback(ci, chain)
 	else:
 		_draw_id(ci, id, chain.colour)
 	if badge:
 		draw_badge(ci, center + Vector2(radius, radius) * 0.66, radius * 0.3, chain.shape, tier, font)
+
+
+static func _picture(ci: CanvasItem, id: String, center: Vector2, radius: float) -> void:
+	var half: Vector2 = Vector2.ONE * radius * PICTURE
+	var hidden: bool = silhouette.a > 0.0
+	ci.draw_texture_rect(FoodSprites.flat(id) if hidden else FoodSprites.texture(id), Rect2(center - half, half * 2.0), false, silhouette if hidden else Color.WHITE)
 
 
 static func _draw_id(ci: CanvasItem, id: String, base: Color) -> void:
@@ -156,6 +168,9 @@ static func shape_points(shape: int, c: Vector2, r: float) -> PackedVector2Array
 static func draw_crate(ci: CanvasItem, center: Vector2, half: float, empty: bool, squash: float = 1.0) -> void:
 	var sz: Vector2 = Vector2(half * 2.0 / squash, half * 2.0 * squash)
 	var r: Rect2 = Rect2(center + Vector2(-sz.x * 0.5, half - sz.y), sz)
+	if FoodSprites.has("crate"):
+		ci.draw_texture_rect(FoodSprites.texture("crate"), r.grow(half * 0.12), false, CRATE_EMPTY if empty else Color.WHITE)
+		return
 	var wood: Color = Color("#b07a4a") if not empty else Color("#9c8574")
 	var dark: Color = Color("#7a4f2c") if not empty else Color("#6f5f53")
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
