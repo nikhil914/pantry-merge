@@ -16,7 +16,7 @@ Play takes an `.aab`. The Release workflow builds, signs and checks it (`tools/c
 - [ ] Check that this repository has the Actions secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` for this game's own key. Without them the workflow only makes a debug APK.
 - [ ] Publish release `v1.3.0`, or run the **Release** workflow with tag `v1.3.0`, `build: release` and `publish` ticked. It attaches `pantry-merge-1.3.0.aab` and the APK to the release. Without `publish`, the files stay with the workflow run for 7 days and no release is made. To build on a PC instead, run `tools/build_aab.sh` with the `GODOT_ANDROID_KEYSTORE_RELEASE_*` variables set.
 
-Every later upload needs a higher `version/code`, the same in both presets of `export_presets.cfg`, and a new `config/version` in `project.godot`. The workflow stops when the tag and `config/version` differ.
+Every later upload needs a higher `version/code`, the same in both presets of `export_presets.cfg`, and a new `config/version` in `project.godot`. The workflow stops when the tag and `config/version` differ. New releases go to internal testing by themselves once [play-upload.md](play-upload.md) is set up.
 
 ## 2. Check it on a phone
 
