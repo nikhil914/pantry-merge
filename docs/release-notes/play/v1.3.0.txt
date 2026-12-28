@@ -1,0 +1,6 @@
+The pantry looks clearer and feels livelier.
+- New shapes for all 27 foods, easier to tell apart.
+- New lighting for the light and dark themes.
+- Ingredients hop out of the crate, and a held item leans towards its match.
+- A food you make for the first time gets its own spotlight.
+- The game keeps clear of the camera cutout and gesture bar.
